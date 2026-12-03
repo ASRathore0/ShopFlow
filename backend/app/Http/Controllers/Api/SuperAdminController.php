@@ -8,10 +8,13 @@ use App\Models\CustomerSession;
 use App\Models\Employee;
 use App\Models\Plan;
 use App\Models\Shop;
+use App\Models\ShopUser;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\ShopOnboardingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class SuperAdminController extends Controller
@@ -82,7 +85,13 @@ class SuperAdminController extends Controller
     {
         $this->ensureSuperAdmin($request);
 
-        $shops = Shop::with(['subscription.plan'])->withCount(['products', 'employees', 'customerRequests'])->orderBy('created_at', 'desc')->get();
+        $shops = Shop::with([
+            'subscription.plan',
+            'users' => function ($q) {
+                $q->where('users.role', '!=', 'super_admin')
+                  ->select('users.id', 'users.name', 'users.email', 'users.phone', 'users.role', 'users.status');
+            },
+        ])->withCount(['products', 'employees', 'customerRequests'])->orderBy('created_at', 'desc')->get();
 
         return response()->json([
             'status' => 'success',
@@ -139,7 +148,13 @@ class SuperAdminController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => 'Shop onboarded successfully with starter catalog and locations!',
-            'data' => $shop->load('subscription.plan'),
+            'data' => $shop->load([
+                'subscription.plan',
+                'users' => function ($q) {
+                    $q->where('users.role', '!=', 'super_admin')
+                      ->select('users.id', 'users.name', 'users.email', 'users.phone', 'users.role', 'users.status');
+                },
+            ]),
             'shop' => $shop,
             'owner' => $result['user'],
             'initial_password' => $result['plain_password'],
@@ -413,6 +428,122 @@ class SuperAdminController extends Controller
         ]);
     }
 
+    public function getShopCredentials(Request $request, $id)
+    {
+        $this->ensureSuperAdmin($request);
+
+        $shop = Shop::findOrFail($id);
+
+        $accounts = $shop->users()
+            ->where('users.role', '!=', 'super_admin')
+            ->select('users.id', 'users.name', 'users.email', 'users.phone', 'users.role', 'users.status')
+            ->get()
+            ->map(function ($u) {
+                return [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'email' => $u->email,
+                    'phone' => $u->phone,
+                    'role' => $u->pivot->role ?? $u->role,
+                    'status' => $u->status,
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $accounts,
+        ]);
+    }
+
+    public function createShopCredential(Request $request, $id)
+    {
+        $this->ensureSuperAdmin($request);
+
+        $shop = Shop::findOrFail($id);
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:120',
+            'email' => 'required|email|max:255',
+            'password' => 'required|string|min:6',
+            'role' => 'nullable|string|in:shop_owner,manager,staff,cashier',
+            'phone' => 'nullable|string|max:30',
+        ]);
+
+        $assignRole = $validated['role'] ?? 'shop_owner';
+        $plainPassword = $validated['password'];
+
+        $existingUser = User::where('email', $validated['email'])->first();
+        if ($existingUser && $existingUser->role === 'super_admin') {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'This email belongs to a Platform Super-Admin account. Please use a store-specific email address.',
+            ], 422);
+        }
+
+        $user = DB::transaction(function () use ($shop, $validated, $assignRole, $plainPassword, $existingUser) {
+            if ($existingUser) {
+                $existingUser->name = $validated['name'];
+                if (!empty($validated['phone'])) {
+                    $existingUser->phone = $validated['phone'];
+                }
+                $existingUser->role = $assignRole;
+                $existingUser->status = 'active';
+                $existingUser->current_shop_id = $shop->id;
+                $existingUser->password = Hash::make($plainPassword);
+                $existingUser->save();
+                $targetUser = $existingUser;
+            } else {
+                $targetUser = User::create([
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'phone' => $validated['phone'] ?? null,
+                    'role' => $assignRole,
+                    'status' => 'active',
+                    'current_shop_id' => $shop->id,
+                    'password' => Hash::make($plainPassword),
+                ]);
+            }
+
+            ShopUser::updateOrCreate(
+                ['shop_id' => $shop->id, 'user_id' => $targetUser->id],
+                ['role' => $assignRole, 'is_active' => true]
+            );
+
+            $empCode = 'EMP-' . $shop->id . '-' . strtoupper(Str::random(4));
+            Employee::firstOrCreate(
+                ['shop_id' => $shop->id, 'user_id' => $targetUser->id],
+                [
+                    'employee_code' => $empCode,
+                    'name' => $targetUser->name,
+                    'email' => $targetUser->email,
+                    'phone' => $targetUser->phone,
+                    'role' => $assignRole,
+                    'status' => 'online',
+                    'assigned_zone' => 'Main Showroom Floor',
+                ]
+            );
+
+            return $targetUser;
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Login credentials created for '{$user->name}' ({$user->email}).",
+            'data' => [
+                'user' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'role' => $assignRole,
+                    'status' => $user->status,
+                ],
+                'plain_password' => $plainPassword,
+            ],
+        ], 201);
+    }
+
     public function resetOwnerPassword(Request $request, $id)
     {
         $this->ensureSuperAdmin($request);
@@ -421,30 +552,55 @@ class SuperAdminController extends Controller
 
         $request->validate([
             'password' => 'required|string|min:6',
+            'user_id' => 'nullable|integer',
         ]);
 
-        // Find the owner user
-        $ownerUser = $shop->users()->wherePivot('role', 'shop_owner')->first();
-        if (!$ownerUser) {
-            $ownerUser = $shop->users()->first() ?? User::where('email', $shop->email)->first();
+        // Find the target account (specific user_id if chosen, otherwise owner user)
+        $targetUser = null;
+        if ($request->filled('user_id')) {
+            $targetUser = $shop->users()
+                ->where('users.id', $request->user_id)
+                ->where('users.role', '!=', 'super_admin')
+                ->first();
         }
 
-        if (!$ownerUser) {
+        if (!$targetUser) {
+            $targetUser = $shop->users()
+                ->wherePivot('role', 'shop_owner')
+                ->where('users.role', '!=', 'super_admin')
+                ->first();
+        }
+
+        if (!$targetUser) {
+            $targetUser = $shop->users()
+                ->where('users.role', '!=', 'super_admin')
+                ->first();
+        }
+
+        if (!$targetUser && $shop->email) {
+            $candidate = User::where('email', $shop->email)->where('role', '!=', 'super_admin')->first();
+            if ($candidate) {
+                $targetUser = $candidate;
+            }
+        }
+
+        if (!$targetUser) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'No owner account found associated with this shop.',
+                'message' => 'No login account found for this shop. Use "Create Credentials" to create one.',
             ], 404);
         }
 
-        $ownerUser->password = bcrypt($request->password);
-        $ownerUser->save();
+        $targetUser->password = Hash::make($request->password);
+        $targetUser->save();
 
         return response()->json([
             'status' => 'success',
-            'message' => "Password for owner '{$ownerUser->name}' ({$ownerUser->email}) has been updated successfully.",
+            'message' => "Password for '{$targetUser->name}' ({$targetUser->email}) has been updated successfully.",
             'data' => [
-                'user_id' => $ownerUser->id,
-                'email' => $ownerUser->email,
+                'user_id' => $targetUser->id,
+                'name' => $targetUser->name,
+                'email' => $targetUser->email,
             ],
         ]);
     }

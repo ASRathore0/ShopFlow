@@ -356,7 +356,9 @@ export default function AdminDashboard() {
       setLocations(locRes.data || []);
       setEmployees(empRes.data || []);
 
-      const userShops = user?.shops?.length ? user.shops : (user?.current_shop ? [user.current_shop] : []);
+      const userShops = user?.role === 'super_admin'
+        ? (user?.current_shop ? [user.current_shop] : [])
+        : (user?.shops?.length ? user.shops : (user?.current_shop ? [user.current_shop] : []));
       setAllShops(userShops);
     } catch (err) {
       console.error('Error preloading references:', err);
@@ -1883,64 +1885,83 @@ export default function AdminDashboard() {
       {/* DESKTOP SIDEBAR (Visible md and up) */}
       <aside className="hidden md:flex w-64 bg-white dark:bg-[#111113] border-r border-slate-200 dark:border-zinc-800 flex-shrink-0 flex-col justify-between p-4 min-h-screen sticky top-0">
         <div className="space-y-6">
-          {/* Shop Header & Switcher Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowShopDropdown(!showShopDropdown)}
-              className="w-full flex items-center justify-between p-2 rounded-2xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                {currentShop?.logo_url ? (
-                  <div className="w-10 h-10 rounded-2xl bg-white dark:bg-zinc-800 p-0.5 border border-slate-200 dark:border-zinc-700 shadow-sm shrink-0 overflow-hidden flex items-center justify-center">
-                    <img src={currentShop.logo_url} alt={currentShop.name} className="w-full h-full object-contain rounded-xl" />
+          {/* Shop Header (Separate single-store view; switcher shown only for multi-store owners) */}
+          {(() => {
+            const canSwitchShops = user?.role !== 'super_admin' && allShops.length > 1;
+            const headerContent = (
+              <>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {currentShop?.logo_url ? (
+                    <div className="w-10 h-10 rounded-2xl bg-white dark:bg-zinc-800 p-0.5 border border-slate-200 dark:border-zinc-700 shadow-sm shrink-0 overflow-hidden flex items-center justify-center">
+                      <img src={currentShop.logo_url} alt={currentShop.name} className="w-full h-full object-contain rounded-xl" />
+                    </div>
+                  ) : (
+                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-700 to-blue-500 flex items-center justify-center font-bold text-white shadow-md shadow-blue-500/25 shrink-0">
+                      <Store className="w-5 h-5" />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-sm text-slate-900 dark:text-white leading-tight truncate">
+                      {currentShop.name}
+                    </div>
+                    <div className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                      <span>Admin Panel</span>
+                    </div>
                   </div>
+                </div>
+                {canSwitchShops && (
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-white shrink-0 ml-1 transition-transform" />
+                )}
+              </>
+            );
+
+            return (
+              <div className="relative">
+                {canSwitchShops ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowShopDropdown(!showShopDropdown)}
+                    className="w-full flex items-center justify-between p-2 rounded-2xl hover:bg-slate-100 dark:hover:bg-zinc-800/80 transition-colors text-left group"
+                  >
+                    {headerContent}
+                  </button>
                 ) : (
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-700 to-blue-500 flex items-center justify-center font-bold text-white shadow-md shadow-blue-500/25 shrink-0">
-                    <Store className="w-5 h-5" />
+                  <div className="w-full flex items-center justify-between p-2 rounded-2xl text-left">
+                    {headerContent}
                   </div>
                 )}
-                <div className="min-w-0">
-                  <div className="font-extrabold text-sm text-slate-900 dark:text-white leading-tight truncate">
-                    {currentShop.name}
-                  </div>
-                  <div className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>Admin Panel</span>
-                  </div>
-                </div>
-              </div>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 group-hover:text-slate-700 dark:group-hover:text-white shrink-0 ml-1 transition-transform" />
-            </button>
 
-            {/* Shop Switcher Popover */}
-            {showShopDropdown && (
-              <div className="absolute left-0 top-full mt-1.5 w-64 rounded-2xl bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-700 shadow-2xl p-2 z-50 space-y-1 animate-fade-in">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1">
-                  Active Stores ({allShops.length || 1})
-                </div>
-                <div className="max-h-48 overflow-y-auto space-y-1">
-                  {allShops.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => handleSwitchStore(s.id)}
-                      className={`w-full p-2 rounded-xl text-left text-xs font-bold flex items-center justify-between transition-colors ${
-                        (user?.current_shop_id === s.id || currentShop.slug === s.slug)
-                          ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-500/20'
-                          : 'hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300'
-                      }`}
-                    >
-                      <span className="truncate">{s.name}</span>
-                      {(user?.current_shop_id === s.id || currentShop.slug === s.slug) && (
-                        <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                      )}
-                    </button>
-                  ))}
-                </div>
+                {/* Shop Switcher Popover (Only when owner genuinely owns multiple stores) */}
+                {canSwitchShops && showShopDropdown && (
+                  <div className="absolute left-0 top-full mt-1.5 w-64 rounded-2xl bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-700 shadow-2xl p-2 z-50 space-y-1 animate-fade-in">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 px-2 py-1">
+                      Your Stores ({allShops.length})
+                    </div>
+                    <div className="max-h-48 overflow-y-auto space-y-1">
+                      {allShops.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => handleSwitchStore(s.id)}
+                          className={`w-full p-2 rounded-xl text-left text-xs font-bold flex items-center justify-between transition-colors ${
+                            (user?.current_shop_id === s.id || currentShop.slug === s.slug)
+                              ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                              : 'hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300'
+                          }`}
+                        >
+                          <span className="truncate">{s.name}</span>
+                          {(user?.current_shop_id === s.id || currentShop.slug === s.slug) && (
+                            <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
 
           {/* Navigation Links */}
           <nav className="space-y-1">
@@ -2025,6 +2046,20 @@ export default function AdminDashboard() {
               {isDark ? 'Dark' : 'Light'}
             </span>
           </button>
+
+          {/* Super Admin Back Link (when Super Admin manages a specific store) */}
+          {user?.role === 'super_admin' && (
+            <Link
+              to="/super-admin"
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span>Super Admin Portal</span>
+              </div>
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+            </Link>
+          )}
 
           {/* Customer View Link pointing dynamically to this shop */}
           <a

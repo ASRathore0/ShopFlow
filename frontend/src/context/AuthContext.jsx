@@ -98,7 +98,12 @@ export const AuthProvider = ({ children }) => {
       
       setUser(prev => {
         if (!prev) return prev;
-        const updated = { ...prev, current_shop_id: shopId, current_shop: currentShop };
+        const updated = {
+          ...prev,
+          current_shop_id: shopId,
+          current_shop: currentShop,
+          ...(prev.role === 'super_admin' ? { shops: currentShop ? [currentShop] : [] } : {}),
+        };
         localStorage.setItem('shopflow_user', JSON.stringify(updated));
         return updated;
       });

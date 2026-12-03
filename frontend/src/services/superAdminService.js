@@ -53,8 +53,18 @@ export const superAdminService = {
     const res = await api.delete(`/super-admin/shops/${id}`);
     return res.data;
   },
-  resetOwnerPassword: async (id, newPassword) => {
-    const res = await api.post(`/super-admin/shops/${id}/reset-owner-password`, { password: newPassword });
+  getShopCredentials: async (shopId) => {
+    const res = await api.get(`/super-admin/shops/${shopId}/credentials`);
+    return res.data;
+  },
+  createShopCredential: async (shopId, data) => {
+    const res = await api.post(`/super-admin/shops/${shopId}/credentials`, data);
+    return res.data;
+  },
+  resetOwnerPassword: async (id, newPassword, userId = null) => {
+    const payload = { password: newPassword };
+    if (userId) payload.user_id = userId;
+    const res = await api.post(`/super-admin/shops/${id}/reset-owner-password`, payload);
     return res.data;
   },
   getPlans: async () => {

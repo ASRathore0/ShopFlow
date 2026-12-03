@@ -143,15 +143,6 @@ class HarunAnsariFurnitureSeeder extends Seeder
         );
         ShopUser::firstOrCreate(['shop_id' => $shop->id, 'user_id' => $azharManager->id], ['role' => 'manager', 'is_active' => true]);
 
-        // Link Super Admin (User ID 1) so they can switch into this shop from the admin panel anytime
-        $superAdmin = User::find(1) ?? User::where('role', 'super_admin')->first();
-        if ($superAdmin) {
-            ShopUser::firstOrCreate(
-                ['shop_id' => $shop->id, 'user_id' => $superAdmin->id],
-                ['role' => 'super_admin', 'is_active' => true]
-            );
-        }
-
         // 4. Staff / Floor Employees
         $staffTariq = User::firstOrCreate(
             ['email' => 'tariq.staff@harunfurniture.com'],

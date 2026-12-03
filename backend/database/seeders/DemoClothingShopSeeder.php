@@ -124,23 +124,6 @@ class DemoClothingShopSeeder extends Seeder
             ['role' => 'shop_owner', 'is_active' => true]
         );
 
-        // Also link the super admin and demo shopowner so you can switch instantly in UI
-        $superAdmin = User::where('role', 'super_admin')->first();
-        if ($superAdmin) {
-            ShopUser::firstOrCreate(
-                ['shop_id' => $shop->id, 'user_id' => $superAdmin->id],
-                ['role' => 'super_admin', 'is_active' => true]
-            );
-        }
-
-        $defaultOwner = User::where('email', 'shopowner@example.com')->first();
-        if ($defaultOwner) {
-            ShopUser::firstOrCreate(
-                ['shop_id' => $shop->id, 'user_id' => $defaultOwner->id],
-                ['role' => 'shop_owner', 'is_active' => true]
-            );
-        }
-
         // 4. Employees & Floor Stylists
         $staffAarav = User::firstOrCreate(
             ['email' => 'aarav.stylist@luxethreads.com'],

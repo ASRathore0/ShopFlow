@@ -256,6 +256,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/shops/{id}/toggle-billing', [SuperAdminController::class, 'toggleShopBilling']);
         Route::put('/shops/{id}/toggle-soundbox', [SuperAdminController::class, 'toggleShopSoundbox']);
         Route::delete('/shops/{id}', [SuperAdminController::class, 'deleteShop']);
+        Route::get('/shops/{id}/credentials', [SuperAdminController::class, 'getShopCredentials']);
+        Route::post('/shops/{id}/credentials', [SuperAdminController::class, 'createShopCredential']);
         Route::post('/shops/{id}/reset-owner-password', [SuperAdminController::class, 'resetOwnerPassword']);
         Route::get('/plans', [SuperAdminController::class, 'listPlans']);
         Route::get('/users', [SuperAdminController::class, 'listUsers']);

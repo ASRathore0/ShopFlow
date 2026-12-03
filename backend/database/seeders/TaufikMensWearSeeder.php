@@ -135,23 +135,6 @@ class TaufikMensWearSeeder extends Seeder
             ['role' => 'shop_owner', 'is_active' => true]
         );
 
-        // Link Super Admin and Demo Shopowner for fast switching
-        $superAdmin = User::where('role', 'super_admin')->first();
-        if ($superAdmin) {
-            ShopUser::firstOrCreate(
-                ['shop_id' => $shop->id, 'user_id' => $superAdmin->id],
-                ['role' => 'super_admin', 'is_active' => true]
-            );
-        }
-
-        $defaultOwner = User::where('email', 'shopowner@example.com')->first();
-        if ($defaultOwner) {
-            ShopUser::firstOrCreate(
-                ['shop_id' => $shop->id, 'user_id' => $defaultOwner->id],
-                ['role' => 'shop_owner', 'is_active' => true]
-            );
-        }
-
         // 4. Floor Staff / Stylist
         $staffTaufik = User::firstOrCreate(
             ['email' => 'taufik.sales@taufikmens.com'],

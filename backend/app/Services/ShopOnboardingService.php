@@ -29,9 +29,13 @@ class ShopOnboardingService
         return DB::transaction(function () use ($data) {
             // 1. Get or create Plan & Subscription
             $planId = $data['plan_id'] ?? null;
+            $planSlug = $data['plan_slug'] ?? null;
             $plan = null;
             if ($planId) {
                 $plan = Plan::find($planId);
+            }
+            if (!$plan && $planSlug) {
+                $plan = Plan::where('slug', $planSlug)->first();
             }
             if (!$plan) {
                 $plan = Plan::where('slug', 'growth')->first() ?? Plan::first();
@@ -94,9 +98,11 @@ class ShopOnboardingService
             $user = User::where('email', $data['email'])->first();
             if ($user) {
                 $user->current_shop_id = $shop->id;
-                $user->role = 'shop_owner';
-                if (!empty($data['password'])) {
-                    $user->password = Hash::make($password);
+                if ($user->role !== 'super_admin') {
+                    $user->role = 'shop_owner';
+                    if (!empty($data['password'])) {
+                        $user->password = Hash::make($password);
+                    }
                 }
                 $user->save();
             } else {
@@ -252,10 +258,14 @@ class ShopOnboardingService
             }
 
             // 9. Starter Floor Staff Member
+            $ownerEmpCode = 'EMP-' . $shop->id . '-01';
+            if (Employee::where('employee_code', $ownerEmpCode)->exists()) {
+                $ownerEmpCode = 'EMP-' . $shop->id . '-' . strtoupper(Str::random(4));
+            }
             Employee::create([
                 'shop_id' => $shop->id,
                 'user_id' => $user->id,
-                'employee_code' => 'EMP-' . $shop->id . '-01',
+                'employee_code' => $ownerEmpCode,
                 'name' => $user->name,
                 'email' => $user->email,
                 'phone' => $user->phone,
@@ -266,6 +276,9 @@ class ShopOnboardingService
 
             // Add an additional floor associate so dispatching can be demonstrated immediately
             $staffEmail = 'staff.' . $shop->slug . '@shopflow.io';
+            while (User::where('email', $staffEmail)->exists()) {
+                $staffEmail = 'staff.' . $shop->slug . '.' . Str::lower(Str::random(4)) . '@shopflow.io';
+            }
             $staffUser = User::create([
                 'name' => 'Floor Associate',
                 'email' => $staffEmail,
@@ -280,10 +293,14 @@ class ShopOnboardingService
                 'role' => 'staff',
                 'is_active' => true,
             ]);
+            $staffEmpCode = 'EMP-' . $shop->id . '-02';
+            if (Employee::where('employee_code', $staffEmpCode)->exists()) {
+                $staffEmpCode = 'EMP-' . $shop->id . '-S' . strtoupper(Str::random(3));
+            }
             Employee::create([
                 'shop_id' => $shop->id,
                 'user_id' => $staffUser->id,
-                'employee_code' => 'EMP-' . $shop->id . '-02',
+                'employee_code' => $staffEmpCode,
                 'name' => 'Floor Associate',
                 'email' => $staffEmail,
                 'role' => 'staff',

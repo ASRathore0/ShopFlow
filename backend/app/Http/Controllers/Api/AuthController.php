@@ -58,7 +58,9 @@ class AuthController extends Controller
                 'current_shop_id' => $user->current_shop_id,
                 'current_shop' => $user->currentShop,
                 'employee' => $user->employee,
-                'shops' => $user->shops,
+                'shops' => $user->role === 'super_admin'
+                    ? ($user->currentShop ? [$user->currentShop] : [])
+                    : $user->shops,
             ],
         ]);
     }
@@ -137,7 +139,9 @@ class AuthController extends Controller
                 'current_shop_id' => $user->current_shop_id,
                 'current_shop' => $user->currentShop,
                 'employee' => $user->employee,
-                'shops' => $user->shops,
+                'shops' => $user->role === 'super_admin'
+                    ? ($user->currentShop ? [$user->currentShop] : [])
+                    : $user->shops,
             ],
         ]);
     }

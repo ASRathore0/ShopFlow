@@ -368,6 +368,7 @@ export default function SuperAdminDashboard() {
               filteredShops.map((s) => {
                 const planName = s.subscription?.plan?.name || 'No Plan';
                 const planPrice = s.subscription?.plan?.price ? `₹${parseFloat(s.subscription.plan.price).toFixed(0)}` : 'Free';
+                const ownerUser = s.users?.find((u) => (u.pivot?.role || u.role) === 'shop_owner') || s.users?.[0];
 
                 return (
                   <div
@@ -383,6 +384,11 @@ export default function SuperAdminDashboard() {
                         <div className="text-[11px] text-slate-400 dark:text-zinc-500 font-mono truncate">
                           /shop/{s.slug}
                         </div>
+                        {ownerUser?.email && (
+                          <div className="text-[10px] text-slate-500 dark:text-zinc-400 font-mono truncate mt-0.5">
+                            Login: {ownerUser.email}
+                          </div>
+                        )}
                       </div>
 
                       {/* Status Toggle Badge */}
@@ -515,10 +521,10 @@ export default function SuperAdminDashboard() {
                         type="button"
                         onClick={() => setResetPassShop(s)}
                         className="p-2 rounded-xl bg-slate-50 dark:bg-zinc-850 hover:bg-slate-100 dark:hover:bg-zinc-800 border border-slate-200/60 dark:border-zinc-700/60 text-slate-700 dark:text-zinc-300 text-[10px] font-bold flex flex-col items-center justify-center gap-1 transition-colors"
-                        title="Reset Owner Password"
+                        title="Create or Reset Shop Login Credentials"
                       >
                         <KeyRound className="w-3.5 h-3.5 text-amber-500" />
-                        <span>Password</span>
+                        <span>Credentials</span>
                       </button>
 
                       <button
@@ -564,6 +570,7 @@ export default function SuperAdminDashboard() {
                     filteredShops.map((s) => {
                       const planName = s.subscription?.plan?.name || 'No Plan';
                       const planPrice = s.subscription?.plan?.price ? `₹${parseFloat(s.subscription.plan.price).toFixed(0)}` : 'Free';
+                      const ownerUser = s.users?.find((u) => (u.pivot?.role || u.role) === 'shop_owner') || s.users?.[0];
 
                       return (
                         <tr key={s.id} className="hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition-colors">
@@ -577,9 +584,14 @@ export default function SuperAdminDashboard() {
                                 <div className="font-extrabold text-slate-900 dark:text-white truncate">
                                   {s.name}
                                 </div>
-                                <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono">
+                                <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono block">
                                   /shop/{s.slug}
                                 </span>
+                                {ownerUser?.email && (
+                                  <span className="text-[10px] text-slate-500 dark:text-zinc-400 font-mono block truncate">
+                                    {ownerUser.email}
+                                  </span>
+                                )}
                               </div>
                             </div>
                           </td>
@@ -718,12 +730,12 @@ export default function SuperAdminDashboard() {
                                 <Edit3 className="w-3.5 h-3.5 text-slate-700 dark:text-zinc-200" />
                               </button>
 
-                              {/* Reset Owner Password */}
+                              {/* Shop Login Credentials (Create / Reset) */}
                               <button
                                 type="button"
                                 onClick={() => setResetPassShop(s)}
                                 className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 transition-colors"
-                                title="Reset Merchant Owner Password"
+                                title="Create or Reset Shop Login Credentials"
                               >
                                 <KeyRound className="w-3.5 h-3.5 text-amber-500" />
                               </button>
@@ -793,13 +805,14 @@ export default function SuperAdminDashboard() {
         }}
       />
 
-      {/* Reset Owner Password Modal */}
+      {/* Shop Login Credentials Modal (Create & Reset) */}
       <ResetOwnerPasswordModal
         isOpen={Boolean(resetPassShop)}
         shop={resetPassShop}
         onClose={() => setResetPassShop(null)}
         onSuccess={(msg) => {
-          showToast(msg || 'Password updated successfully!');
+          showToast(msg || 'Credentials updated successfully!');
+          loadData();
         }}
       />
 

@@ -1,15 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Store, Sparkles, Check, ArrowRight, ArrowLeft, Shield, Users,
   MapPin, Phone, Mail, Lock, QrCode, ExternalLink, Loader2, X,
-  ShoppingBag, Laptop, Shirt, Compass, CheckCircle2, AlertCircle, Copy
+  ShoppingBag, Laptop, Shirt, Compass, CheckCircle2, AlertCircle, Copy,
+  Eye, EyeOff, Armchair, Package
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { superAdminService } from '../services/superAdminService';
+
+const createInitialForm = (plan = 'growth') => ({
+  shop_name: '',
+  shop_type: 'electronics',
+  owner_name: '',
+  email: '',
+  password: '',
+  phone: '',
+  address: '',
+  plan_slug: plan,
+});
 
 export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growth' }) {
-  const { user, registerShop, login } = useAuth();
+  const { user, registerShop, login, switchShop } = useAuth();
   const { isDark } = useTheme();
   const navigate = useNavigate();
 
@@ -18,17 +31,20 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
   const [error, setError] = useState('');
   const [createdResult, setCreatedResult] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-  const [form, setForm] = useState({
-    shop_name: '',
-    shop_type: 'electronics',
-    owner_name: '',
-    email: '',
-    password: '',
-    phone: '',
-    address: '',
-    plan_slug: initialPlan,
-  });
+  const [form, setForm] = useState(() => createInitialForm(initialPlan));
+
+  useEffect(() => {
+    if (isOpen) {
+      setStep(1);
+      setError('');
+      setCreatedResult(null);
+      setCopied(false);
+      setShowPassword(false);
+      setForm(createInitialForm(initialPlan));
+    }
+  }, [isOpen, initialPlan]);
 
   if (!isOpen) return null;
 
@@ -36,6 +52,8 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
     { id: 'electronics', name: 'Electronics & Gadgets', icon: Laptop, desc: 'Laptops, phones & audio' },
     { id: 'clothing', name: 'Clothing & Fashion', icon: Shirt, desc: 'Apparel, sizes & racks' },
     { id: 'footwear', name: 'Footwear & Sneakers', icon: Compass, desc: 'Shoe display walls & boxes' },
+    { id: 'furniture', name: 'Furniture & Home Decor', icon: Armchair, desc: 'Almirahs, beds, sofas & tables' },
+    { id: 'groceries', name: 'Groceries & Supermarket', icon: Package, desc: 'Fresh & packaged aisles' },
     { id: 'general', name: 'Retail / General Store', icon: ShoppingBag, desc: 'Mixed showroom catalog' },
   ];
 
@@ -71,36 +89,77 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
     ? form.shop_name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
     : 'your-store';
 
+  const handleGeneratePassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#';
+    let pwd = '';
+    for (let i = 0; i < 10; i++) {
+      pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setForm((prev) => ({ ...prev, password: pwd }));
+    setShowPassword(true);
+  };
+
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    if (e?.preventDefault) e.preventDefault();
     setError('');
     setLoading(true);
 
-    try {
-      const res = await registerShop({
-        shop_name: form.shop_name,
-        shop_type: form.shop_type,
-        owner_name: form.owner_name,
-        email: form.email,
-        password: form.password,
-        phone: form.phone || undefined,
-        address: form.address || undefined,
-      });
+    const payload = {
+      shop_name: form.shop_name.trim(),
+      shop_type: form.shop_type,
+      owner_name: form.owner_name.trim(),
+      email: form.email.trim(),
+      password: form.password,
+      phone: form.phone?.trim() || undefined,
+      address: form.address?.trim() || undefined,
+      plan_slug: form.plan_slug || 'growth',
+    };
 
-      if (res.success) {
-        setCreatedResult(res);
-        setStep(4); // Success screen
+    try {
+      if (user?.role === 'super_admin') {
+        const res = await superAdminService.createShop(payload);
+        if (res && (res.status === 'success' || res.shop)) {
+          setCreatedResult({
+            success: true,
+            shop: res.shop || res.data,
+            owner: res.owner,
+            initial_password: res.initial_password || form.password,
+          });
+          setStep(4);
+        } else {
+          setError(res?.message || 'Store creation failed. Please review your details.');
+        }
       } else {
-        setError(res.message || 'Onboarding failed. Please review your details.');
+        const res = await registerShop(payload);
+        if (res.success) {
+          setCreatedResult(res);
+          setStep(4); // Success screen
+        } else {
+          setError(res.message || 'Onboarding failed. Please review your details.');
+        }
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Onboarding failed. Please try again.');
+      const apiErrors = err.response?.data?.errors;
+      const firstValidationMsg = apiErrors ? Object.values(apiErrors).flat()[0] : null;
+      setError(firstValidationMsg || err.response?.data?.message || 'Onboarding failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleLoginAsNewOwner = async () => {
+    if (user?.role === 'super_admin' && createdResult?.shop?.id) {
+      setLoading(true);
+      const res = await switchShop(createdResult.shop.id);
+      setLoading(false);
+      if (res.success) {
+        onClose();
+        navigate('/admin');
+      } else {
+        setError(res.message || 'Failed to switch into newly created store.');
+      }
+      return;
+    }
     if (user?.role === 'shop_owner') {
       onClose();
       navigate('/admin');
@@ -312,17 +371,37 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                  Admin Password * (Min. 6 chars)
-                </label>
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
+                    Admin Password * (Min. 6 chars)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleGeneratePassword}
+                    className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>Generate Password</span>
+                  </button>
+                </div>
+                <div className="relative mt-1">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    placeholder="••••••••"
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 pr-10 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200"
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-2xl border border-blue-200 dark:border-blue-900/60 text-xs text-blue-700 dark:text-blue-300 flex items-start gap-2">
@@ -488,7 +567,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                   ) : (
                     <>
                       <Store className="w-4 h-4" />
-                      <span>Log In As This Shop Owner</span>
+                      <span>{user?.role === 'super_admin' ? 'Open Store Admin Panel' : 'Log In As This Shop Owner'}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
