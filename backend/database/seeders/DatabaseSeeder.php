@@ -1309,5 +1309,8 @@ class DatabaseSeeder extends Seeder
 
         // 15. Seed Taufik Men's Wear (तौफिक मेन्स वियर)
         $this->call(TaufikMensWearSeeder::class);
+
+        // 16. Seed Branded Computer Hub (Nehru Place, Delhi)
+        $this->call(BrandedComputerHubSeeder::class);
     }
 }
