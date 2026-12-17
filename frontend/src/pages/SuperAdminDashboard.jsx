@@ -5,7 +5,7 @@ import {
   Plus, Search, ArrowRight, BarChart3, AlertCircle, Building, Layers,
   ExternalLink, Filter, X, Sun, Moon, LogOut, Package, RefreshCw,
   Edit3, Trash2, Zap, KeyRound, Power, Check, MoreVertical, Sparkles, AlertTriangle,
-  Receipt, MessageSquare, Volume2
+  Receipt, MessageSquare, Volume2, CreditCard
 } from 'lucide-react';
 import { superAdminService } from '../services/superAdminService';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +17,7 @@ import ManagePlanModal from '../components/ManagePlanModal';
 import DeleteShopModal from '../components/DeleteShopModal';
 import ResetOwnerPasswordModal from '../components/ResetOwnerPasswordModal';
 import ManageWhatsAppConfigModal from '../components/ManageWhatsAppConfigModal';
+import ManagePayUGatewayModal from '../components/ManagePayUGatewayModal';
 
 export default function SuperAdminDashboard() {
   const { user, switchShop, logout } = useAuth();
@@ -43,6 +44,7 @@ export default function SuperAdminDashboard() {
   const [deleteShop, setDeleteShop] = useState(null);
   const [resetPassShop, setResetPassShop] = useState(null);
   const [whatsAppShop, setWhatsAppShop] = useState(null);
+  const [showPayUModal, setShowPayUModal] = useState(false);
 
   // Toast notification
   const [toast, setToast] = useState(null);
@@ -169,7 +171,7 @@ export default function SuperAdminDashboard() {
                 </span>
               </div>
               <p className="text-[10px] text-slate-400 dark:text-zinc-500 truncate hidden sm:block">
-                ShopFlow Central Cloud Governance & Store Management
+                ShopsFlow Central Cloud Governance & Store Management
               </p>
             </div>
           </div>
@@ -289,74 +291,85 @@ export default function SuperAdminDashboard() {
               </p>
             </div>
 
-            {/* Onboard New Store Button */}
-            <button
-              onClick={() => setShowCreateShop(true)}
-              className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 transition-all active:scale-95 shrink-0 self-start sm:self-auto"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Onboard New Store</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setShowPayUModal(true)}
+                className="py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all active:scale-95 cursor-pointer"
+              >
+                <CreditCard className="w-4 h-4" />
+                <span>PayU Gateway</span>
+              </button>
+
+              {/* Onboard New Store Button */}
+              <button
+                onClick={() => setShowCreateShop(true)}
+                className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 transition-all active:scale-95 shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Onboard New Store</span>
+              </button>
+            </div>
           </div>
 
           {/* Search and Filters Bar */}
           <div className="flex flex-wrap items-center gap-2 w-full">
-              {/* Search */}
-              <div className="relative flex-1 sm:w-56 min-w-[180px]">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Search store name, slug..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              {/* Category Filter */}
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="px-3 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-              >
-                <option value="all">All Categories</option>
-                <option value="electronics">Electronics</option>
-                <option value="clothing">Clothing & Fashion</option>
-                <option value="footwear">Footwear</option>
-                <option value="groceries">Groceries</option>
-                <option value="furniture">Furniture</option>
-                <option value="general">General Retail</option>
-              </select>
-
-              {/* Status Filter */}
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-              >
-                <option value="all">All Status</option>
-                <option value="active">Active Only</option>
-                <option value="suspended">Suspended Only</option>
-              </select>
-
-              {/* Reload */}
-              <button
-                type="button"
-                onClick={loadData}
-                title="Refresh Stores List"
-                className="p-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-              </button>
+            {/* Search */}
+            <div className="relative flex-1 sm:w-56 min-w-[180px]">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search store name, slug..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-8 pr-3 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
+
+            {/* Category Filter */}
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="px-3 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+            >
+              <option value="all">All Categories</option>
+              <option value="electronics">Electronics</option>
+              <option value="clothing">Clothing & Fashion</option>
+              <option value="footwear">Footwear</option>
+              <option value="groceries">Groceries</option>
+              <option value="furniture">Furniture</option>
+              <option value="general">General Retail</option>
+            </select>
+
+            {/* Status Filter */}
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs text-slate-700 dark:text-zinc-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+            >
+              <option value="all">All Status</option>
+              <option value="active">Active Only</option>
+              <option value="suspended">Suspended Only</option>
+            </select>
+
+            {/* Reload */}
+            <button
+              type="button"
+              onClick={loadData}
+              title="Refresh Stores List"
+              className="p-2 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
           {/* MOBILE VIEW: High Performance Responsive Cards */}
           <div className="grid grid-cols-1 gap-3 sm:hidden">
@@ -395,11 +408,10 @@ export default function SuperAdminDashboard() {
                       <button
                         type="button"
                         onClick={() => handleToggleStatus(s)}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all flex items-center gap-1 shrink-0 ${
-                          s.is_active
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border transition-all flex items-center gap-1 shrink-0 ${s.is_active
                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20'
                             : 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20 hover:bg-red-500/20'
-                        }`}
+                          }`}
                         title="Click to toggle store active/suspended"
                       >
                         <Power className="w-2.5 h-2.5" />
@@ -417,11 +429,10 @@ export default function SuperAdminDashboard() {
                       <button
                         type="button"
                         onClick={() => handleToggleBilling(s)}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all flex items-center gap-1 cursor-pointer ${
-                          s.billing_enabled
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all flex items-center gap-1 cursor-pointer ${s.billing_enabled
                             ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30'
                             : 'bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 border-slate-200 dark:border-zinc-700'
-                        }`}
+                          }`}
                         title="Click to toggle POS Billing feature on-demand"
                       >
                         <Receipt className="w-2.5 h-2.5" />
@@ -432,11 +443,10 @@ export default function SuperAdminDashboard() {
                       <button
                         type="button"
                         onClick={() => handleToggleSoundbox(s)}
-                        className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all flex items-center gap-1 cursor-pointer ${
-                          s.soundbox_enabled
+                        className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all flex items-center gap-1 cursor-pointer ${s.soundbox_enabled
                             ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30'
                             : 'bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 border-slate-200 dark:border-zinc-700'
-                        }`}
+                          }`}
                         title="Click to toggle Direct Soundbox Sync feature on-demand"
                       >
                         <Volume2 className="w-2.5 h-2.5 text-purple-600 dark:text-purple-400" />
@@ -635,11 +645,10 @@ export default function SuperAdminDashboard() {
                             <button
                               type="button"
                               onClick={() => handleToggleStatus(s)}
-                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
-                                s.is_active
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${s.is_active
                                   ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/20'
                                   : 'bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20 hover:bg-red-500/20'
-                              }`}
+                                }`}
                               title="Click to toggle store active/suspended"
                             >
                               <span className={`w-1.5 h-1.5 rounded-full ${s.is_active ? 'bg-emerald-500' : 'bg-red-500'}`} />
@@ -652,11 +661,10 @@ export default function SuperAdminDashboard() {
                             <button
                               type="button"
                               onClick={() => handleToggleBilling(s)}
-                              className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 ${
-                                s.billing_enabled
+                              className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 ${s.billing_enabled
                                   ? 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30 hover:bg-indigo-500/25'
                                   : 'bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-400 dark:text-zinc-500 border-slate-200 dark:border-zinc-700'
-                              }`}
+                                }`}
                               title="Click to grant / revoke Billing & POS feature on demand for this shop"
                             >
                               <Receipt className="w-3.5 h-3.5" />
@@ -669,11 +677,10 @@ export default function SuperAdminDashboard() {
                             <button
                               type="button"
                               onClick={() => handleToggleSoundbox(s)}
-                              className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 ${
-                                s.soundbox_enabled
+                              className={`px-3 py-1.5 rounded-xl text-[11px] font-black border transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-95 ${s.soundbox_enabled
                                   ? 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30 hover:bg-purple-500/25'
                                   : 'bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-400 dark:text-zinc-500 border-slate-200 dark:border-zinc-700'
-                              }`}
+                                }`}
                               title="Click to grant / revoke Direct Soundbox Sync feature on demand for this shop"
                             >
                               <Volume2 className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
@@ -710,11 +717,10 @@ export default function SuperAdminDashboard() {
                               <button
                                 type="button"
                                 onClick={() => setWhatsAppShop(s)}
-                                className={`p-1.5 rounded-xl border transition-colors cursor-pointer ${
-                                  s.whatsapp_provider && s.whatsapp_provider !== 'none'
+                                className={`p-1.5 rounded-xl border transition-colors cursor-pointer ${s.whatsapp_provider && s.whatsapp_provider !== 'none'
                                     ? 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
                                     : 'bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-500 dark:text-zinc-400 border-slate-200 dark:border-zinc-700'
-                                }`}
+                                  }`}
                                 title={`WhatsApp Gateway: ${s.whatsapp_provider ? s.whatsapp_provider.toUpperCase() : 'MANUAL'}`}
                               >
                                 <MessageSquare className="w-3.5 h-3.5" />
@@ -827,15 +833,21 @@ export default function SuperAdminDashboard() {
         }}
       />
 
+      {/* PayU Platform Gateway Credentials Modal */}
+      <ManagePayUGatewayModal
+        isOpen={showPayUModal}
+        onClose={() => setShowPayUModal(false)}
+        onSaved={(msg) => showToast(msg || 'PayU gateway updated!')}
+      />
+
       {/* Floating Feedback Toast */}
       {toast && (
         <div className="fixed bottom-6 right-6 z-50 animate-bounce">
           <div
-            className={`px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-bold ${
-              toast.type === 'error'
+            className={`px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-bold ${toast.type === 'error'
                 ? 'bg-red-600 text-white shadow-red-600/30'
                 : 'bg-slate-900 dark:bg-white text-white dark:text-zinc-900 shadow-black/40'
-            }`}
+              }`}
           >
             {toast.type === 'error' ? (
               <AlertCircle className="w-4 h-4 shrink-0" />

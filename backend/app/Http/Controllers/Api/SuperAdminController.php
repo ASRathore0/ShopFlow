@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CustomerRequest;
 use App\Models\CustomerSession;
 use App\Models\Employee;
+use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Shop;
 use App\Models\ShopUser;
@@ -41,7 +42,11 @@ class SuperAdminController extends Controller
         $activeStaff = Employee::where('status', 'online')->count();
         $totalUsers = User::count();
 
-        $monthlyRevenue = 3840.00;
+        $paidTotal = (float) Payment::where('status', 'completed')->sum('amount');
+        $monthlyRevenue = $paidTotal > 0 ? $paidTotal : (float) Subscription::with('plan')
+            ->where('status', 'active')
+            ->get()
+            ->sum(fn ($s) => (float) ($s->plan?->price ?? 0));
 
         $shopGrowth = [
             ['month' => 'Jan', 'shops' => 12, 'requests' => 1200],
@@ -53,12 +58,10 @@ class SuperAdminController extends Controller
             ['month' => 'Jul', 'shops' => 74, 'requests' => 16500],
         ];
 
-        $planDistribution = [
-            ['name' => 'Starter ($49)', 'count' => 24],
-            ['name' => 'Growth ($129)', 'count' => 38],
-            ['name' => 'Business ($299)', 'count' => 12],
-            ['name' => 'Enterprise ($599)', 'count' => 5],
-        ];
+        $planDistribution = Plan::where('is_active', true)->orderBy('price')->get()->map(fn ($p) => [
+            'name' => "{$p->name} (₹" . number_format((float) $p->price, 0) . '/mo)',
+            'count' => $p->subscriptions()->count(),
+        ])->values();
 
         $recentShops = Shop::with('subscription.plan')->withCount(['products', 'employees'])->orderBy('created_at', 'desc')->take(6)->get();
 
@@ -114,6 +117,10 @@ class SuperAdminController extends Controller
             'address' => 'nullable|string',
             'plan_id' => 'nullable',
             'plan_slug' => 'nullable|string',
+            'checkout_mode' => 'nullable|string|in:trial,pay_now',
+            'billing_cycle' => 'nullable|string|in:3_months,6_months,1_year',
+            'payment_method' => 'nullable|string|in:upi,card,netbanking',
+            'transaction_reference' => 'nullable|string|max:120',
         ]);
 
         $shopName = $request->shop_name ?: ($request->name ?: 'New Retail Store');
@@ -140,6 +147,10 @@ class SuperAdminController extends Controller
             'phone' => $request->phone,
             'address' => $request->address,
             'plan_id' => $planId,
+            'checkout_mode' => $request->checkout_mode ?: 'trial',
+            'billing_cycle' => $request->billing_cycle ?: '3_months',
+            'payment_method' => $request->payment_method ?: 'upi',
+            'transaction_reference' => $request->transaction_reference,
         ];
 
         $result = $onboardingService->onboard($data);
@@ -156,6 +167,8 @@ class SuperAdminController extends Controller
                 },
             ]),
             'shop' => $shop,
+            'subscription' => $result['subscription'] ?? $shop->subscription,
+            'payment' => $result['payment'] ?? null,
             'owner' => $result['user'],
             'initial_password' => $result['plain_password'],
         ], 201);
@@ -167,7 +180,7 @@ class SuperAdminController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => Plan::all(),
+            'data' => Plan::orderBy('price')->get(),
         ]);
     }
 
@@ -241,22 +254,44 @@ class SuperAdminController extends Controller
         $request->validate([
             'plan_id' => 'required|exists:plans,id',
             'status' => 'nullable|string|in:active,trialing,past_due,cancelled',
+            'billing_cycle' => 'nullable|string|in:trial,3_months,6_months,1_year',
         ]);
 
         $plan = Plan::findOrFail($request->plan_id);
+        $status = $request->status ?: 'active';
+        $cycle = $request->billing_cycle ?: ($status === 'trialing' ? 'trial' : '3_months');
+        if ($status !== 'trialing' && !in_array($cycle, Plan::VALID_CYCLES, true)) {
+            $cycle = '3_months';
+        }
+
+        $trialDays = (int) ($plan->trial_days ?: Plan::DEFAULT_TRIAL_DAYS);
+        $startsAt = now();
+        $endsAt = $status === 'trialing'
+            ? now()->addDays($trialDays)
+            : now()->addMonths(Plan::getCycleMonths($cycle));
+        $trialEndsAt = $status === 'trialing' ? $endsAt : null;
+        $amountPaid = $status === 'trialing' ? 0.00 : $plan->getCycleAmount($cycle);
 
         if ($shop->subscription_id && $shop->subscription) {
             $subscription = $shop->subscription;
             $subscription->update([
                 'plan_id' => $plan->id,
-                'status' => $request->status ?: 'active',
+                'status' => $status,
+                'billing_cycle' => $cycle,
+                'amount_paid' => $amountPaid,
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'trial_ends_at' => $trialEndsAt,
             ]);
         } else {
             $subscription = Subscription::create([
                 'plan_id' => $plan->id,
-                'status' => $request->status ?: 'active',
-                'starts_at' => now(),
-                'ends_at' => now()->addMonth(),
+                'status' => $status,
+                'billing_cycle' => $cycle,
+                'amount_paid' => $amountPaid,
+                'starts_at' => $startsAt,
+                'ends_at' => $endsAt,
+                'trial_ends_at' => $trialEndsAt,
             ]);
             $shop->subscription_id = $subscription->id;
             $shop->save();

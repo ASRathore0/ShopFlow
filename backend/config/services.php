@@ -31,4 +31,11 @@ return [
         ],
     ],
 
+    'payu' => [
+        'key' => env('PAYU_MERCHANT_KEY'),
+        'salt' => env('PAYU_MERCHANT_SALT'),
+        'mode' => env('PAYU_MODE', 'test'), // 'test' | 'live'
+        'frontend_url' => env('PAYU_FRONTEND_URL'),
+    ],
+
 ];

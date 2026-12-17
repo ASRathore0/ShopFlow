@@ -13,7 +13,7 @@ export default function Footer() {
               <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
                 <Store className="w-4 h-4" />
               </div>
-              <span>ShopFlow</span>
+              <span>ShopsFlow</span>
             </div>
             <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed max-w-sm">
               Smart physical-shop management & in-store customer assistance platform. Helping retail teams serve customers faster with exact physical product location intelligence.
@@ -63,7 +63,12 @@ export default function Footer() {
         </div>
 
         <div className="pt-8 border-t border-slate-200 dark:border-zinc-800/80 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 dark:text-zinc-500 gap-4 text-center sm:text-left">
-          <p>© {new Date().getFullYear()} ShopFlow Retail Technologies Inc. All rights reserved.</p>
+          <div className="space-y-1">
+            <p>© {new Date().getFullYear()} ShopsFlow Retail Technologies Inc. All rights reserved.</p>
+            <p className="text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+              Powered by <span className="font-bold text-slate-900 dark:text-white">Skynet Bookingyards Private Limited</span>
+            </p>
+          </div>
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs">
             <span>Demo Store: ABC Electronics</span>
             <span>Anonymous Sessions</span>

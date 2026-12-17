@@ -1,4 +1,4 @@
-# 🚀 ShopFlow: Auto-Deployment from GitHub to Hostinger (Zero-Rebuild Setup)
+# 🚀 ShopsFlow: Auto-Deployment from GitHub to Hostinger (Zero-Rebuild Setup)
 
 This guide sets up **Automated Continuous Deployment** so every time you run `git push origin main`, your website updates automatically on Hostinger **in under 60 seconds without ever rebuilding on Hostinger**.
 
@@ -46,7 +46,7 @@ Go to your GitHub repository → **Settings** → **Secrets and variables** → 
 Before the first deployment:
 
 1. In Hostinger **hPanel** → **Databases** → **MySQL Databases**:
-   - Create a database: e.g. `u123456789_shopflow`
+   - Create a database: e.g. `u123456789_ShopsFlow`
    - Create a user & password.
 2. In Hostinger **hPanel** → **File Manager**:
    - Navigate to your domain folder: `domains/yourdomain.com/public_html/`

@@ -1,4 +1,4 @@
-# ShopFlow Production Safety & Zero Data Loss Policy
+# ShopsFlow Production Safety & Zero Data Loss Policy
 
 ## 🔒 1. Absolute Rule: Never Wipe Production Data
 - **NEVER** run `php artisan migrate:fresh` on production or Hostinger.

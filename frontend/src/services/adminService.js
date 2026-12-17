@@ -196,4 +196,33 @@ export const adminService = {
     });
     return res.data;
   },
+
+  // Store Subscription, 35-Day Free Trial & 3/6/12-Month Checkout
+  getSubscription: async () => {
+    const res = await api.get('/admin/subscription');
+    return res.data;
+  },
+  checkoutSubscription: async (payload) => {
+    const res = await api.post('/admin/subscription/checkout', payload);
+    return res.data;
+  },
+  startFreeTrial: async (payload = {}) => {
+    const res = await api.post('/admin/subscription/start-trial', payload);
+    return res.data;
+  },
+  getPayUConfig: async () => {
+    const res = await api.get('/payments/payu/config');
+    return res.data;
+  },
+  initiatePayUCheckout: async (payload) => {
+    const res = await api.post('/admin/subscription/payu/initiate', {
+      ...payload,
+      frontend_origin: window.location.origin,
+    });
+    return res.data;
+  },
+  verifyPayUTransaction: async (txnid) => {
+    const res = await api.post(`/admin/subscription/payu/verify/${encodeURIComponent(txnid)}`);
+    return res.data;
+  },
 };

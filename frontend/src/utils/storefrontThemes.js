@@ -1,5 +1,5 @@
 /**
- * ShopFlow Frontstore Designer Theme Engine
+ * ShopsFlow Frontstore Designer Theme Engine
  * Provides world-class, designer-curated themes, header layouts, and card aesthetics
  * for multi-tenant retail showrooms & digital storefronts.
  */

@@ -373,7 +373,7 @@ class WhatsAppBillService
     public function sendTestMessage(Shop $shop, string $targetPhone, string $provider, array $config): array
     {
         $cleaned = self::cleanPhone($targetPhone);
-        $testBody = "🔔 *ShopFlow WhatsApp Integration Test*\n" .
+        $testBody = "🔔 *ShopsFlow WhatsApp Integration Test*\n" .
             "This is a test message for *{$shop->name}*.\n" .
             "Provider: *" . strtoupper($provider) . "*\n" .
             "Time: " . date('d/m/Y h:i:s A') . "\n" .

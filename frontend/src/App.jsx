@@ -7,6 +7,7 @@ import LandingPage from './pages/LandingPage';
 import CustomerPortal from './pages/CustomerPortal';
 import CustomerRequestTracking from './pages/CustomerRequestTracking';
 import PublicBillView from './pages/PublicBillView';
+import PayUStatusPage from './pages/PayUStatusPage';
 import StaffDashboard from './pages/StaffDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
@@ -45,6 +46,9 @@ export default function App() {
               <Route path="/bill/:identifier" element={<PublicBillView />} />
               <Route path="/receipt/:identifier" element={<PublicBillView />} />
               <Route path="/invoice/:identifier" element={<PublicBillView />} />
+
+              {/* PayU Gateway Callback Receipt Status */}
+              <Route path="/payment/payu/status" element={<PayUStatusPage />} />
 
               {/* Staff Portal Experience */}
               <Route

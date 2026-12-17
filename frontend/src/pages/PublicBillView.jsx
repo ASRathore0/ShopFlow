@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
-import { 
-  Printer, ShoppingBag, Store, CheckCircle2, AlertCircle, 
+import {
+  Printer, ShoppingBag, Store, CheckCircle2, AlertCircle,
   ArrowLeft, RefreshCw, Phone, MapPin, Share2, Download,
   Check, ExternalLink, ShieldCheck, Sparkles, MessageCircle, Clock, Receipt
 } from 'lucide-react';
@@ -62,18 +62,18 @@ export default function PublicBillView() {
 
   const formattedDate = billData?.created_at
     ? new Date(billData.created_at).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    })
     : '';
 
   const formattedTime = billData?.created_at
     ? new Date(billData.created_at).toLocaleTimeString('en-IN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      })
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    })
     : '';
 
   const handleNativeShare = async () => {
@@ -199,7 +199,7 @@ export default function PublicBillView() {
           </div>
         ) : (
           <div className="w-full flex flex-col items-center space-y-4 sm:space-y-6">
-            
+
             {/* HERO RECEIPT SUMMARY CARD (Mobile-Friendly Capsule) */}
             <div className="print:hidden w-full max-w-[580px] p-4 sm:p-5 rounded-3xl bg-gradient-to-br from-slate-900/95 via-slate-800/90 to-slate-900/95 border border-white/15 shadow-2xl backdrop-blur-xl relative overflow-hidden">
               <div className="absolute top-0 right-0 w-44 h-44 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -307,7 +307,7 @@ export default function PublicBillView() {
 
       {/* Footer */}
       <footer className="print:hidden border-t border-white/10 py-6 text-center text-xs text-slate-400 mt-auto">
-        <p>Verified Official Digital Bill Memo • Powered by ShopFlow Physical Retail</p>
+        <p>Verified Official Digital Bill Memo • Powered by ShopsFlow Physical Retail</p>
       </footer>
     </div>
   );

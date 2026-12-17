@@ -53,48 +53,64 @@ class DatabaseSeeder extends Seeder
             Role::firstOrCreate(['name' => $r['name']], $r);
         }
 
-        // 2. Plans
+        // 2. Plans (Base monthly rate shown; checkout strictly 3 months / 6 months / 1 year + 35-day trial)
         $starterPlan = Plan::create([
             'name' => 'Starter',
             'slug' => 'starter',
-            'price' => 49.00,
-            'billing_period' => 'monthly',
-            'max_employees' => 5,
-            'max_products' => 300,
-            'features' => ['Up to 5 staff members', 'Live customer request queue', 'Store floor breadcrumbs', 'Basic analytics'],
+            'price' => 499.00,
+            'price_3_months' => 1399.00,
+            'price_6_months' => 2599.00,
+            'price_1_year' => 4999.00,
+            'trial_days' => 35,
+            'billing_period' => '3_months',
+            'max_employees' => 3,
+            'max_products' => 500,
+            'features' => ['Up to 3 staff members', 'Store entrance QR generator', 'Customer digital catalog & search', 'Physical shelf breadcrumbs', 'POS Counter Billing & Receipts', '35-day free full-feature trial'],
             'is_active' => true,
         ]);
 
         $growthPlan = Plan::create([
             'name' => 'Growth',
             'slug' => 'growth',
-            'price' => 129.00,
-            'billing_period' => 'monthly',
-            'max_employees' => 15,
-            'max_products' => 2000,
-            'features' => ['Up to 15 staff members', 'Visual store map editor', 'Auto request dispatching', 'Real-time queue analytics', 'Barcode & SKU scanning'],
+            'price' => 799.00,
+            'price_3_months' => 2199.00,
+            'price_6_months' => 4199.00,
+            'price_1_year' => 7999.00,
+            'trial_days' => 35,
+            'billing_period' => '3_months',
+            'max_employees' => 8,
+            'max_products' => 2500,
+            'features' => ['Up to 8 staff members', 'Interactive 2D store layout map', 'Auto request dispatching', 'UPI Soundbox Multi-Account Sync', 'WhatsApp Bill & Due Reminders', '35-day free full-feature trial'],
             'is_active' => true,
         ]);
 
         $businessPlan = Plan::create([
             'name' => 'Business',
             'slug' => 'business',
-            'price' => 299.00,
-            'billing_period' => 'monthly',
-            'max_employees' => 50,
-            'max_products' => 10000,
-            'features' => ['Up to 50 staff members', 'Multi-zone dispatching', 'Advanced inventory forecasting', 'Demand loss tracking', 'API & POS integration'],
+            'price' => 1599.00,
+            'price_3_months' => 4399.00,
+            'price_6_months' => 8399.00,
+            'price_1_year' => 15999.00,
+            'trial_days' => 35,
+            'billing_period' => '3_months',
+            'max_employees' => 25,
+            'max_products' => 15000,
+            'features' => ['Up to 25 staff members', 'Multi-floor department layout', 'Automated inventory & demand loss', 'WhatsApp Meta/Twilio API Integration', 'Priority onboarding & support', '35-day free full-feature trial'],
             'is_active' => true,
         ]);
 
         $enterprisePlan = Plan::create([
             'name' => 'Enterprise',
             'slug' => 'enterprise',
-            'price' => 599.00,
-            'billing_period' => 'monthly',
+            'price' => 2999.00,
+            'price_3_months' => 8299.00,
+            'price_6_months' => 15999.00,
+            'price_1_year' => 29999.00,
+            'trial_days' => 35,
+            'billing_period' => '3_months',
             'max_employees' => 200,
             'max_products' => 50000,
-            'features' => ['Unlimited staff members', 'Custom store visual builder', 'Dedicated account manager', 'SLA guarantee', 'Custom WebHooks'],
+            'features' => ['Unlimited staff & multi-branch', 'Dedicated account manager', 'Custom ERP & API webhooks', 'SLA guarantee & custom branding', '35-day free full-feature trial'],
             'is_active' => true,
         ]);
 
@@ -145,8 +161,8 @@ class DatabaseSeeder extends Seeder
 
         // 5. Users
         $superAdmin = User::create([
-            'name' => 'ShopFlow Admin',
-            'email' => 'admin@shopflow.com',
+            'name' => 'ShopsFlow Admin',
+            'email' => 'admin@ShopsFlow.com',
             'password' => Hash::make('password'),
             'role' => 'super_admin',
             'phone' => '+1 800 555 0100',

@@ -1,20 +1,44 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  X, Layers, Check, ArrowUpRight, ArrowDownRight, ShieldCheck,
-  Zap, Star, Loader2, AlertCircle, CheckCircle2, Clock
+  X, Check, ArrowUpRight, ArrowDownRight, Zap, Loader2, AlertCircle, Clock
 } from 'lucide-react';
 import { superAdminService } from '../services/superAdminService';
+import {
+  BILLING_CYCLES,
+  TRIAL_DAYS,
+  getPlanCyclePrice,
+  getCycleMeta,
+  formatInr,
+} from '../utils/subscriptionPlans';
 
 export default function ManagePlanModal({ isOpen, shop, plans = [], onClose, onSuccess }) {
-  if (!isOpen || !shop) return null;
-
-  const currentPlan = shop.subscription?.plan || null;
+  const currentPlan = shop?.subscription?.plan || null;
   const currentPlanId = currentPlan?.id || null;
 
   const [selectedPlanId, setSelectedPlanId] = useState(currentPlanId || (plans[1]?.id || plans[0]?.id));
-  const [subStatus, setSubStatus] = useState(shop.subscription?.status || 'active');
+  const [subStatus, setSubStatus] = useState(shop?.subscription?.status || 'active');
+  const [billingCycle, setBillingCycle] = useState(
+    BILLING_CYCLES.some((c) => c.id === shop?.subscription?.billing_cycle)
+      ? shop.subscription.billing_cycle
+      : '3_months'
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isOpen && shop) {
+      setSelectedPlanId(shop.subscription?.plan?.id || plans[1]?.id || plans[0]?.id);
+      setSubStatus(shop.subscription?.status || 'active');
+      setBillingCycle(
+        BILLING_CYCLES.some((c) => c.id === shop.subscription?.billing_cycle)
+          ? shop.subscription.billing_cycle
+          : '3_months'
+      );
+      setError('');
+    }
+  }, [isOpen, shop?.id, plans]);
+
+  if (!isOpen || !shop) return null;
 
   const handleUpdatePlan = async (planIdToSet = selectedPlanId) => {
     if (!planIdToSet) {
@@ -25,7 +49,8 @@ export default function ManagePlanModal({ isOpen, shop, plans = [], onClose, onS
     setLoading(true);
     setError('');
     try {
-      const res = await superAdminService.updatePlan(shop.id, planIdToSet, subStatus);
+      const effectiveCycle = subStatus === 'trialing' ? 'trial' : billingCycle;
+      const res = await superAdminService.updatePlan(shop.id, planIdToSet, subStatus, effectiveCycle);
       if (res && res.status === 'success') {
         onSuccess(res.data, res.message || 'Subscription plan updated successfully!');
         onClose();
@@ -39,6 +64,8 @@ export default function ManagePlanModal({ isOpen, shop, plans = [], onClose, onS
       setLoading(false);
     }
   };
+
+  const activeCycleMeta = getCycleMeta(billingCycle);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
@@ -59,7 +86,7 @@ export default function ManagePlanModal({ isOpen, shop, plans = [], onClose, onS
                 </span>
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Upgrade, downgrade, or change billing tier for this retail partner.
+                Assign {TRIAL_DAYS}-day free trial or 3 / 6 / 12 month paid billing cycle.
               </p>
             </div>
           </div>
@@ -72,7 +99,7 @@ export default function ManagePlanModal({ isOpen, shop, plans = [], onClose, onS
         </div>
 
         {/* Content */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+        <div className="p-5 sm:p-6 overflow-y-auto space-y-4 flex-1">
           {error && (
             <div className="p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -85,42 +112,73 @@ export default function ManagePlanModal({ isOpen, shop, plans = [], onClose, onS
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-slate-400 dark:text-zinc-500" />
               <span className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                Billing Lifecycle Status:
+                Lifecycle Status:
               </span>
             </div>
-            <div className="flex items-center gap-2">
-              {['active', 'trialing', 'past_due', 'cancelled'].map((st) => (
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: 'active', label: 'Active Paid' },
+                { id: 'trialing', label: `${TRIAL_DAYS}-Day Trial` },
+                { id: 'past_due', label: 'Past Due' },
+                { id: 'cancelled', label: 'Cancelled' },
+              ].map((st) => (
                 <button
-                  key={st}
+                  key={st.id}
                   type="button"
-                  onClick={() => setSubStatus(st)}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold capitalize transition-all ${
-                    subStatus === st
-                      ? st === 'active'
+                  onClick={() => setSubStatus(st.id)}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    subStatus === st.id
+                      ? st.id === 'active'
                         ? 'bg-emerald-600 text-white shadow-sm'
-                        : st === 'trialing'
+                        : st.id === 'trialing'
                         ? 'bg-blue-600 text-white shadow-sm'
-                        : st === 'past_due'
+                        : st.id === 'past_due'
                         ? 'bg-amber-600 text-white shadow-sm'
                         : 'bg-red-600 text-white shadow-sm'
                       : 'bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-400 hover:border-slate-300'
                   }`}
                 >
-                  {st.replace('_', ' ')}
+                  {st.label}
                 </button>
               ))}
             </div>
           </div>
+
+          {/* 3 / 6 / 12 Month Billing Cycle Bar (hidden when assigning 35-day trial) */}
+          {subStatus !== 'trialing' && (
+            <div className="p-3 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-900/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-700 dark:text-zinc-200">
+                Billing Duration (3 / 6 / 12 Months Only):
+              </span>
+              <div className="flex items-center gap-1.5">
+                {BILLING_CYCLES.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setBillingCycle(c.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      billingCycle === c.id
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'bg-white dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Plans Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {plans.map((p) => {
               const isCurrent = currentPlanId === p.id;
               const isSelected = selectedPlanId === p.id;
-              const priceVal = parseFloat(p.price || 0);
+              const monthlyVal = parseFloat(p.price || 0);
+              const cycleVal = getPlanCyclePrice(p, billingCycle);
 
-              const isUpgrade = currentPlan ? priceVal > parseFloat(currentPlan.price || 0) : true;
-              const isDowngrade = currentPlan ? priceVal < parseFloat(currentPlan.price || 0) : false;
+              const isUpgrade = currentPlan ? monthlyVal > parseFloat(currentPlan.price || 0) : true;
+              const isDowngrade = currentPlan ? monthlyVal < parseFloat(currentPlan.price || 0) : false;
 
               return (
                 <div
@@ -156,13 +214,31 @@ export default function ManagePlanModal({ isOpen, shop, plans = [], onClose, onS
                   </div>
 
                   {/* Pricing */}
-                  <div className="mb-3 flex items-baseline gap-1">
-                    <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                      ₹{priceVal.toFixed(0)}
-                    </span>
-                    <span className="text-xs text-slate-500 dark:text-zinc-400">
-                      / {p.billing_period || 'month'}
-                    </span>
+                  <div className="mb-3">
+                    {subStatus === 'trialing' ? (
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                          ₹0
+                        </span>
+                        <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
+                          for {TRIAL_DAYS} Days Trial (then {formatInr(monthlyVal)}/mo base)
+                        </span>
+                      </div>
+                    ) : (
+                      <div>
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                            {formatInr(cycleVal)}
+                          </span>
+                          <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
+                            / {activeCycleMeta.label}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400 dark:text-zinc-500">
+                          Base {formatInr(monthlyVal)}/mo • 3M {formatInr(getPlanCyclePrice(p, '3_months'))} · 6M {formatInr(getPlanCyclePrice(p, '6_months'))} · 1Y {formatInr(getPlanCyclePrice(p, '1_year'))}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Limits */}
@@ -196,29 +272,19 @@ export default function ManagePlanModal({ isOpen, shop, plans = [], onClose, onS
                       e.stopPropagation();
                       handleUpdatePlan(p.id);
                     }}
-                    disabled={loading || (isCurrent && subStatus === (shop.subscription?.status || 'active'))}
-                    className={`mt-4 w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                      isCurrent && subStatus === (shop.subscription?.status || 'active')
-                        ? 'bg-slate-100 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 cursor-default'
-                        : isUpgrade
+                    disabled={loading}
+                    className={`mt-4 w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                      isSelected
                         ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-sm shadow-blue-500/20'
                         : 'bg-slate-800 dark:bg-zinc-700 hover:bg-slate-700 text-white'
                     }`}
                   >
                     {loading && selectedPlanId === p.id ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : isCurrent ? (
-                      <span>Active Tier</span>
-                    ) : isUpgrade ? (
-                      <>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                        <span>Upgrade to {p.name}</span>
-                      </>
+                    ) : subStatus === 'trialing' ? (
+                      <span>Start {TRIAL_DAYS}-Day Trial ({p.name})</span>
                     ) : (
-                      <>
-                        <ArrowDownRight className="w-3.5 h-3.5" />
-                        <span>Downgrade to {p.name}</span>
-                      </>
+                      <span>Apply {p.name} ({activeCycleMeta.shortLabel})</span>
                     )}
                   </button>
                 </div>

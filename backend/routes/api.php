@@ -12,16 +12,18 @@ use App\Http\Controllers\Api\AdminRequestController;
 use App\Http\Controllers\Api\AdminShopController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BillingController;
+use App\Http\Controllers\Api\PayUController;
 use App\Http\Controllers\Api\PublicShopController;
 use App\Http\Controllers\Api\SoundboxController;
 use App\Http\Controllers\Api\SoundboxWebhookController;
 use App\Http\Controllers\Api\StaffController;
+use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\SuperAdminController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| ShopFlow REST API Routes
+| ShopsFlow REST API Routes
 |--------------------------------------------------------------------------
 */
 
@@ -35,9 +37,15 @@ Route::get('/login', function () {
 Route::post('/auth/login', [AuthController::class, 'login']);
 Route::post('/staff/login', [AuthController::class, 'staffLogin']);
 
-// Open Shop Onboarding (Allows any shop owner to onboard without super admin requirement)
+// Open Shop Onboarding & Public Plans (Allows any shop owner to onboard without super admin requirement)
+Route::get('/plans', [SubscriptionController::class, 'publicPlans']);
 Route::post('/onboard', [AuthController::class, 'publicOnboard']);
 Route::post('/auth/register-shop', [AuthController::class, 'publicOnboard']);
+
+// PayU India Hosted Checkout Public Config, Redirect Callback (surl/furl) & Receipt Status
+Route::get('/payments/payu/config', [PayUController::class, 'publicConfig']);
+Route::match(['get', 'post'], '/payments/payu/callback', [PayUController::class, 'handleCallback']);
+Route::get('/payments/payu/status/{txnid}', [PayUController::class, 'getPaymentStatus']);
 
 // Soundbox Direct Sync Webhooks (Paytm, PhonePe, GPay, BharatPe, Bank UPI)
 Route::match(['get', 'post'], '/webhooks/soundbox/{provider?}', [SoundboxWebhookController::class, 'handle']);
@@ -238,10 +246,20 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/shop/upload-logo', [AdminShopController::class, 'uploadLogo']);
         Route::post('/shop/upload-payment-qr', [AdminShopController::class, 'uploadPaymentQr']);
         Route::post('/shop/upload-hero-banner', [AdminShopController::class, 'uploadHeroBanner']);
+
+        // Store Subscription, 35-Day Trial & 3/6/12 Month Plan Checkout (Direct + PayU Gateway)
+        Route::get('/subscription', [SubscriptionController::class, 'getShopSubscription']);
+        Route::post('/subscription/checkout', [SubscriptionController::class, 'checkout']);
+        Route::post('/subscription/start-trial', [SubscriptionController::class, 'startTrial']);
+        Route::post('/subscription/payu/initiate', [PayUController::class, 'initiateSubscriptionCheckout']);
+        Route::post('/subscription/payu/verify/{txnid}', [PayUController::class, 'verifyPendingTransaction']);
     });
 
     // Super Admin APIs
     Route::prefix('super-admin')->group(function () {
+        Route::get('/payment-gateway/payu', [PayUController::class, 'getGatewayConfig']);
+        Route::put('/payment-gateway/payu', [PayUController::class, 'updateGatewayConfig']);
+        Route::post('/payment-gateway/payu/test', [PayUController::class, 'testGatewayConfig']);
         Route::get('/dashboard', [SuperAdminController::class, 'dashboard']);
         Route::get('/shops', [SuperAdminController::class, 'listShops']);
         Route::post('/shops', [SuperAdminController::class, 'createShop']);

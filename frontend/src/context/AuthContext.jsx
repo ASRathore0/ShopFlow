@@ -5,12 +5,12 @@ const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('shopflow_user');
+    const saved = localStorage.getItem('ShopsFlow_user');
     return saved ? JSON.parse(saved) : null;
   });
-  const [token, setToken] = useState(() => localStorage.getItem('shopflow_token'));
+  const [token, setToken] = useState(() => localStorage.getItem('ShopsFlow_token'));
   const [loading, setLoading] = useState(false);
-  const [isInitialized, setIsInitialized] = useState(() => !localStorage.getItem('shopflow_token'));
+  const [isInitialized, setIsInitialized] = useState(() => !localStorage.getItem('ShopsFlow_token'));
 
   useEffect(() => {
     if (token) {
@@ -19,7 +19,7 @@ export const AuthProvider = ({ children }) => {
         .then(res => {
           if (res.data.user) {
             setUser(res.data.user);
-            localStorage.setItem('shopflow_user', JSON.stringify(res.data.user));
+            localStorage.setItem('ShopsFlow_user', JSON.stringify(res.data.user));
           }
         })
         .catch((err) => {
@@ -27,8 +27,8 @@ export const AuthProvider = ({ children }) => {
           if (err.response?.status === 401 || err.response?.status === 403) {
             setToken(null);
             setUser(null);
-            localStorage.removeItem('shopflow_token');
-            localStorage.removeItem('shopflow_user');
+            localStorage.removeItem('ShopsFlow_token');
+            localStorage.removeItem('ShopsFlow_user');
           }
         })
         .finally(() => {
@@ -44,12 +44,12 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.post('/auth/login', { email, password });
       const { token: authToken, user: authUser } = res.data;
-      
+
       setToken(authToken);
       setUser(authUser);
-      localStorage.setItem('shopflow_token', authToken);
-      localStorage.setItem('shopflow_user', JSON.stringify(authUser));
-      
+      localStorage.setItem('ShopsFlow_token', authToken);
+      localStorage.setItem('ShopsFlow_user', JSON.stringify(authUser));
+
       return { success: true, user: authUser };
     } catch (error) {
       const msg = error.response?.data?.message || 'Login failed. Please check credentials.';
@@ -65,19 +65,22 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.post('/onboard', shopData);
       const { shop, owner, initial_password, token: newToken, user: newUser } = res.data;
-      
+
       // If NOT logged in as super admin, authenticate as the new shop owner immediately
       if (user?.role !== 'super_admin' && newToken && newUser) {
         setToken(newToken);
         setUser(newUser);
-        localStorage.setItem('shopflow_token', newToken);
-        localStorage.setItem('shopflow_user', JSON.stringify(newUser));
+        localStorage.setItem('ShopsFlow_token', newToken);
+        localStorage.setItem('ShopsFlow_user', JSON.stringify(newUser));
       }
 
       return {
         success: true,
         shop,
         owner,
+        subscription: res.data.subscription || shop?.subscription || null,
+        payment: res.data.payment || null,
+        payu_checkout: res.data.payu_checkout || null,
         initial_password,
         user: newUser || owner,
         token: newToken,
@@ -95,7 +98,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.post('/auth/switch-shop', { shop_id: shopId });
       const currentShop = res.data?.current_shop;
-      
+
       setUser(prev => {
         if (!prev) return prev;
         const updated = {
@@ -104,10 +107,10 @@ export const AuthProvider = ({ children }) => {
           current_shop: currentShop,
           ...(prev.role === 'super_admin' ? { shops: currentShop ? [currentShop] : [] } : {}),
         };
-        localStorage.setItem('shopflow_user', JSON.stringify(updated));
+        localStorage.setItem('ShopsFlow_user', JSON.stringify(updated));
         return updated;
       });
-      
+
       return { success: true, current_shop: currentShop };
     } catch (error) {
       return { success: false, message: error.response?.data?.message || 'Failed to switch shop.' };
@@ -126,8 +129,8 @@ export const AuthProvider = ({ children }) => {
     } finally {
       setToken(null);
       setUser(null);
-      localStorage.removeItem('shopflow_token');
-      localStorage.removeItem('shopflow_user');
+      localStorage.removeItem('ShopsFlow_token');
+      localStorage.removeItem('ShopsFlow_user');
     }
   };
 
@@ -137,7 +140,7 @@ export const AuthProvider = ({ children }) => {
       staff: { email: 'staff@example.com', password: 'password' },
       manager: { email: 'amit@example.com', password: 'password' },
       owner: { email: 'shopowner@example.com', password: 'password' },
-      super_admin: { email: 'admin@shopflow.com', password: 'password' },
+      super_admin: { email: 'admin@ShopsFlow.com', password: 'password' },
     };
 
     const creds = credentials[role] || credentials.staff;

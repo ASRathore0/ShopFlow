@@ -28,7 +28,7 @@ export default function Navbar() {
             </div>
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                Shop<span className="text-blue-600 dark:text-blue-400">Flow</span>
+                Shops<span className="text-blue-600 dark:text-blue-400">Flow</span>
               </span>
               <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
                 Retail OS

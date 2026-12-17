@@ -210,11 +210,10 @@ export default function ResetOwnerPasswordModal({ isOpen, shop, onClose, onSucce
               setActiveTab('create');
               setError('');
             }}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'create'
+            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${activeTab === 'create'
                 ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/20'
                 : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700'
-            }`}
+              }`}
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>Create Credentials</span>
@@ -227,11 +226,10 @@ export default function ResetOwnerPasswordModal({ isOpen, shop, onClose, onSucce
               setError('');
               setCreatedCredential(null);
             }}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              activeTab === 'reset'
+            className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${activeTab === 'reset'
                 ? 'bg-amber-500 text-white shadow-sm shadow-amber-500/20'
                 : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700'
-            }`}
+              }`}
           >
             <KeyRound className="w-3.5 h-3.5" />
             <span>Reset Password ({accounts.length})</span>
@@ -273,13 +271,12 @@ export default function ResetOwnerPasswordModal({ isOpen, shop, onClose, onSucce
                         {acc.email}
                       </div>
                     </div>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize shrink-0 ${
-                      acc.role === 'shop_owner'
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize shrink-0 ${acc.role === 'shop_owner'
                         ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20'
                         : acc.role === 'manager'
-                        ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
-                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                    }`}>
+                          ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20'
+                          : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+                      }`}>
                       {acc.role?.replace('_', ' ')}
                     </span>
                   </div>
@@ -322,7 +319,7 @@ export default function ResetOwnerPasswordModal({ isOpen, shop, onClose, onSucce
                     type="button"
                     onClick={() =>
                       handleCopyText(
-                        `ShopFlow Login Credentials\nStore: ${shop.name}\nEmail: ${createdCredential.email}\nPassword: ${createdCredential.password}\nRole: ${createdCredential.role}\nLogin: ${window.location.origin}/login`
+                        `ShopsFlow Login Credentials\nStore: ${shop.name}\nEmail: ${createdCredential.email}\nPassword: ${createdCredential.password}\nRole: ${createdCredential.role}\nLogin: ${window.location.origin}/login`
                       )
                     }
                     className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"

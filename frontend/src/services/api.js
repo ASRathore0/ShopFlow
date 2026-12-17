@@ -29,7 +29,7 @@ const api = axios.create({
 // Request interceptor to attach Bearer token
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('shopflow_token');
+    const token = localStorage.getItem('ShopsFlow_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -45,8 +45,8 @@ api.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       // Clear token if invalid
       if (window.location.pathname.startsWith('/admin') || window.location.pathname.startsWith('/staff')) {
-        localStorage.removeItem('shopflow_token');
-        localStorage.removeItem('shopflow_user');
+        localStorage.removeItem('ShopsFlow_token');
+        localStorage.removeItem('ShopsFlow_user');
       }
     }
     return Promise.reject(error);

@@ -13,7 +13,21 @@ class Payment extends Model
         'currency',
         'status',
         'payment_method',
+        'payment_gateway',
+        'billing_cycle',
+        'duration_months',
         'transaction_reference',
+        'gateway_payment_id',
+        'bank_ref_num',
+        'notes',
+        'failure_reason',
+        'gateway_payload',
+    ];
+
+    protected $casts = [
+        'amount' => 'decimal:2',
+        'duration_months' => 'integer',
+        'gateway_payload' => 'array',
     ];
 
     public function shop()

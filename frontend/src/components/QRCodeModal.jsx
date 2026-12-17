@@ -16,7 +16,7 @@ export default function QRCodeModal({ title, subtitle, value, onClose }) {
     printWindow.document.write(`
       <html>
         <head>
-          <title>${title} - ShopFlow QR Code</title>
+          <title>${title} - ShopsFlow QR Code</title>
           <style>
             body { font-family: system-ui, sans-serif; text-align: center; padding: 40px; }
             .card { border: 2px dashed #000; border-radius: 20px; padding: 40px; display: inline-block; max-width: 400px; }

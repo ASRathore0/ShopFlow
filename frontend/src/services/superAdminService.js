@@ -21,8 +21,12 @@ export const superAdminService = {
     const res = await api.put(`/super-admin/shops/${id}`, data);
     return res.data;
   },
-  updatePlan: async (id, planId, status = 'active') => {
-    const res = await api.put(`/super-admin/shops/${id}/plan`, { plan_id: planId, status });
+  updatePlan: async (id, planId, status = 'active', billingCycle = '3_months') => {
+    const res = await api.put(`/super-admin/shops/${id}/plan`, {
+      plan_id: planId,
+      status,
+      billing_cycle: billingCycle,
+    });
     return res.data;
   },
   toggleShopStatus: async (id) => {
@@ -73,6 +77,18 @@ export const superAdminService = {
   },
   getUsers: async () => {
     const res = await api.get('/super-admin/users');
+    return res.data;
+  },
+  getPayUGatewayConfig: async () => {
+    const res = await api.get('/super-admin/payment-gateway/payu');
+    return res.data;
+  },
+  updatePayUGatewayConfig: async (data) => {
+    const res = await api.put('/super-admin/payment-gateway/payu', data);
+    return res.data;
+  },
+  testPayUGatewayConfig: async (data = {}) => {
+    const res = await api.post('/super-admin/payment-gateway/payu/test', data);
     return res.data;
   },
 };

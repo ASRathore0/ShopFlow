@@ -23,6 +23,8 @@ import StorefrontThemeCustomizer from '../components/StorefrontThemeCustomizer';
 import RequestStatusBadge from '../components/RequestStatusBadge';
 import PosBillingView from '../components/PosBillingView';
 import DueBillsModal from '../components/DueBillsModal';
+import SubscriptionBillingTab from '../components/SubscriptionBillingTab';
+import { TRIAL_DAYS, getCycleMeta } from '../utils/subscriptionPlans';
 import { billingService } from '../services/billingService';
 
 export default function AdminDashboard() {
@@ -60,7 +62,7 @@ export default function AdminDashboard() {
         if (!isNaN(d.getTime())) {
           return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return bill?.time_formatted || '';
   };
@@ -228,7 +230,7 @@ export default function AdminDashboard() {
     wifi_password: '',
     announcement: '',
     exchange_policy: '7 Days Instant Showroom Exchange',
-    auto_remove_bg: localStorage.getItem('shopflow_auto_remove_bg') === 'true',
+    auto_remove_bg: localStorage.getItem('ShopsFlow_auto_remove_bg') === 'true',
     social_links: {
       instagram: '',
       facebook: '',
@@ -242,7 +244,8 @@ export default function AdminDashboard() {
   const [isUploadingPaymentQr, setIsUploadingPaymentQr] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [logoInputMode, setLogoInputMode] = useState('upload'); // 'upload' or 'url'
-  const [settingsActiveTab, setSettingsActiveTab] = useState('identity'); // 'identity' | 'location' | 'contact' | 'theme' | 'actions' | 'billing'
+  const [settingsActiveTab, setSettingsActiveTab] = useState('identity'); // 'identity' | 'location' | 'contact' | 'theme' | 'actions' | 'billing' | 'subscription'
+  const [subscriptionSummary, setSubscriptionSummary] = useState(null);
   const [showResetBillingModal, setShowResetBillingModal] = useState(false);
   const [resetBillingConfirmText, setResetBillingConfirmText] = useState('');
   const [isResettingBilling, setIsResettingBilling] = useState(false);
@@ -294,7 +297,7 @@ export default function AdminDashboard() {
       exchange_policy: cps.exchange_policy || '7 Days Instant Showroom Exchange',
       auto_remove_bg: cps.auto_remove_bg !== undefined
         ? Boolean(cps.auto_remove_bg)
-        : (localStorage.getItem('shopflow_auto_remove_bg') === 'true'),
+        : (localStorage.getItem('ShopsFlow_auto_remove_bg') === 'true'),
       social_links: {
         instagram: sl.instagram || '',
         facebook: sl.facebook || '',
@@ -347,14 +350,18 @@ export default function AdminDashboard() {
   // Pre-load reference lists (categories & locations & employees & user's authorized shops)
   const preloadReferenceData = async () => {
     try {
-      const [catRes, locRes, empRes] = await Promise.all([
+      const [catRes, locRes, empRes, subRes] = await Promise.all([
         adminService.getCategories().catch(() => ({ data: [] })),
         adminService.getLocations().catch(() => ({ data: [] })),
         adminService.getEmployees().catch(() => ({ data: [] })),
+        adminService.getSubscription().catch(() => null),
       ]);
       setCategories(catRes.data || []);
       setLocations(locRes.data || []);
       setEmployees(empRes.data || []);
+      if (subRes?.data) {
+        setSubscriptionSummary(subRes.data);
+      }
 
       const userShops = user?.role === 'super_admin'
         ? (user?.current_shop ? [user.current_shop] : [])
@@ -651,7 +658,7 @@ export default function AdminDashboard() {
     e.dataTransfer.effectAllowed = 'move';
     try {
       e.dataTransfer.setData('text/plain', index.toString());
-    } catch (_) {}
+    } catch (_) { }
   };
 
   const handleCategoryDragEnter = (e, index) => {
@@ -1033,7 +1040,7 @@ export default function AdminDashboard() {
   const toggleAutoRemoveBg = () => {
     setSettingsForm((prev) => {
       const nextVal = !prev.auto_remove_bg;
-      localStorage.setItem('shopflow_auto_remove_bg', String(nextVal));
+      localStorage.setItem('ShopsFlow_auto_remove_bg', String(nextVal));
       showToast(`Auto background removal ${nextVal ? 'enabled' : 'disabled'}`);
       return { ...prev, auto_remove_bg: nextVal };
     });
@@ -1119,7 +1126,7 @@ export default function AdminDashboard() {
       cameraStreamRef.current = stream;
       if (liveVideoRef.current) {
         liveVideoRef.current.srcObject = stream;
-        liveVideoRef.current.play().catch(() => {});
+        liveVideoRef.current.play().catch(() => { });
       }
     } catch (err) {
       console.error('Failed to open camera viewfinder:', err);
@@ -1751,7 +1758,7 @@ export default function AdminDashboard() {
         },
       };
 
-      localStorage.setItem('shopflow_auto_remove_bg', String(settingsForm.auto_remove_bg));
+      localStorage.setItem('ShopsFlow_auto_remove_bg', String(settingsForm.auto_remove_bg));
 
       const res = await adminService.updateShopSettings(payload);
       if (res && (res.status === 'success' || res.data)) {
@@ -1859,11 +1866,10 @@ export default function AdminDashboard() {
       {toast && (
         <div className="fixed top-4 right-4 z-[9999] max-w-sm sm:max-w-md animate-fade-in">
           <div
-            className={`flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border backdrop-blur-md text-xs font-bold ${
-              toast.type === 'error'
+            className={`flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border backdrop-blur-md text-xs font-bold ${toast.type === 'error'
                 ? 'bg-rose-500/90 text-white border-rose-600/50 shadow-rose-500/20'
                 : 'bg-emerald-600/95 text-white border-emerald-500/50 shadow-emerald-500/20'
-            }`}
+              }`}
           >
             {toast.type === 'error' ? (
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1944,11 +1950,10 @@ export default function AdminDashboard() {
                           key={s.id}
                           type="button"
                           onClick={() => handleSwitchStore(s.id)}
-                          className={`w-full p-2 rounded-xl text-left text-xs font-bold flex items-center justify-between transition-colors ${
-                            (user?.current_shop_id === s.id || currentShop.slug === s.slug)
+                          className={`w-full p-2 rounded-xl text-left text-xs font-bold flex items-center justify-between transition-colors ${(user?.current_shop_id === s.id || currentShop.slug === s.slug)
                               ? 'bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-500/20'
                               : 'hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300'
-                          }`}
+                            }`}
                         >
                           <span className="truncate">{s.name}</span>
                           {(user?.current_shop_id === s.id || currentShop.slug === s.slug) && (
@@ -1973,49 +1978,44 @@ export default function AdminDashboard() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveSection(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
-                    isActive
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${isActive
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
                       : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800/80'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-2.5 truncate">
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        isActive ? 'text-white' : 'text-slate-400 dark:text-zinc-400'
-                      }`}
+                      className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400 dark:text-zinc-400'
+                        }`}
                     />
                     <span className="truncate">{item.label}</span>
                   </div>
                   {item.badge && (
                     <span
-                      className={`text-[9px] px-1.5 py-0.2 rounded-full font-black uppercase tracking-wider shrink-0 ${
-                        isActive
+                      className={`text-[9px] px-1.5 py-0.2 rounded-full font-black uppercase tracking-wider shrink-0 ${isActive
                           ? 'bg-white/20 text-white'
                           : 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400'
-                      }`}
+                        }`}
                     >
                       {item.badge}
                     </span>
                   )}
                   {item.locked && (
                     <span
-                      className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider shrink-0 ${
-                        isActive
+                      className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider shrink-0 ${isActive
                           ? 'bg-white/20 text-white'
                           : 'bg-amber-500/10 text-amber-500'
-                      }`}
+                        }`}
                     >
                       Locked
                     </span>
                   )}
                   {item.count !== undefined && item.count > 0 && (
                     <span
-                      className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold shrink-0 ${
-                        isActive
+                      className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold shrink-0 ${isActive
                           ? 'bg-white/20 text-white'
                           : 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                      }`}
+                        }`}
                     >
                       {item.count}
                     </span>
@@ -2028,6 +2028,30 @@ export default function AdminDashboard() {
 
         {/* Bottom Actions */}
         <div className="pt-4 border-t border-slate-200 dark:border-zinc-800 space-y-2">
+          {/* Plan & Subscription Trial Pill */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveSection('settings');
+              setSettingsActiveTab('subscription');
+              setMobileMenuOpen(false);
+            }}
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-blue-500/10 to-indigo-500/10 hover:from-blue-500/15 hover:to-indigo-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/20 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <CreditCard className="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-400" />
+              <span className="truncate">
+                {subscriptionSummary?.subscription?.plan?.name || 'Plan'} •{' '}
+                {subscriptionSummary?.is_trial
+                  ? `${subscriptionSummary?.days_remaining ?? TRIAL_DAYS}d Trial`
+                  : subscriptionSummary?.subscription
+                    ? getCycleMeta(subscriptionSummary.subscription.billing_cycle).shortLabel
+                    : `${TRIAL_DAYS}d Trial`}
+              </span>
+            </div>
+            <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" />
+          </button>
+
           {/* Theme Toggle Button */}
           <button
             type="button"
@@ -2082,7 +2106,7 @@ export default function AdminDashboard() {
                 {user?.name || 'Shop Owner'}
               </div>
               <div className="text-[10px] text-slate-400 dark:text-zinc-500 truncate">
-                {user?.email || 'owner@shopflow.io'}
+                {user?.email || 'owner@ShopsFlow.io'}
               </div>
             </div>
             <button
@@ -2169,21 +2193,19 @@ export default function AdminDashboard() {
                   setActiveSection(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all shrink-0 ${
-                  isActive
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition-all shrink-0 ${isActive
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800 hover:text-slate-900 dark:hover:text-white'
-                }`}
+                  }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
                 <span>{item.label}</span>
                 {item.count !== undefined && item.count > 0 && (
                   <span
-                    className={`text-[11px] px-1.5 py-0.5 rounded-full font-extrabold ${
-                      isActive
+                    className={`text-[11px] px-1.5 py-0.5 rounded-full font-extrabold ${isActive
                         ? 'bg-white/20 text-white'
                         : 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                    }`}
+                      }`}
                   >
                     {item.count}
                   </span>
@@ -2211,11 +2233,10 @@ export default function AdminDashboard() {
                       setActiveSection(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`flex items-center gap-2.5 p-3 rounded-xl text-sm font-bold text-left transition-all ${
-                      isActive
+                    className={`flex items-center gap-2.5 p-3 rounded-xl text-sm font-bold text-left transition-all ${isActive
                         ? 'bg-blue-600 text-white'
                         : 'bg-slate-50 dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800'
-                    }`}
+                      }`}
                   >
                     <Icon className="w-4.5 h-4.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
@@ -2295,33 +2316,30 @@ export default function AdminDashboard() {
                   <button
                     type="button"
                     onClick={() => handlePeriodChange('today')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      overviewPeriod === 'today'
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${overviewPeriod === 'today'
                         ? 'bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-sm font-black'
                         : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                      }`}
                   >
                     Today
                   </button>
                   <button
                     type="button"
                     onClick={() => handlePeriodChange('week')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      overviewPeriod === 'week'
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${overviewPeriod === 'week'
                         ? 'bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-sm font-black'
                         : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                      }`}
                   >
                     7 Days
                   </button>
                   <button
                     type="button"
                     onClick={() => handlePeriodChange('month')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      overviewPeriod === 'month'
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${overviewPeriod === 'month'
                         ? 'bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-sm font-black'
                         : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                      }`}
                   >
                     30 Days
                   </button>
@@ -2329,20 +2347,18 @@ export default function AdminDashboard() {
 
                 {/* Specific Date Picker Selector (Datewise Data) */}
                 <div
-                  className={`flex items-center gap-1.5 p-1 rounded-xl border transition-all shrink-0 ${
-                    overviewPeriod === 'custom'
+                  className={`flex items-center gap-1.5 p-1 rounded-xl border transition-all shrink-0 ${overviewPeriod === 'custom'
                       ? 'bg-blue-600/10 text-blue-700 dark:text-blue-300 border-blue-500 shadow-xs'
                       : 'bg-slate-100 dark:bg-zinc-800/80 border-slate-200/80 dark:border-zinc-700/80 text-slate-600 dark:text-zinc-400 hover:border-slate-300'
-                  }`}
+                    }`}
                 >
                   <button
                     type="button"
                     onClick={() => handlePeriodChange('custom', selectedCustomDate)}
-                    className={`px-2 py-1 rounded-lg text-xs font-black flex items-center gap-1 cursor-pointer transition-colors ${
-                      overviewPeriod === 'custom'
+                    className={`px-2 py-1 rounded-lg text-xs font-black flex items-center gap-1 cursor-pointer transition-colors ${overviewPeriod === 'custom'
                         ? 'bg-blue-600 text-white shadow-xs'
                         : 'hover:text-blue-600 dark:hover:text-white'
-                    }`}
+                      }`}
                     title="Filter dashboard overview by a specific date"
                   >
                     <Calendar className="w-3.5 h-3.5" />
@@ -2587,12 +2603,11 @@ export default function AdminDashboard() {
                         className="flex items-center justify-between p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 hover:border-blue-500/30 transition-all"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className={`w-6 h-6 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${
-                            idx === 0 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold' :
-                            idx === 1 ? 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300' :
-                            idx === 2 ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400' :
-                            'bg-slate-100 dark:bg-zinc-800/60 text-slate-400'
-                          }`}>
+                          <span className={`w-6 h-6 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${idx === 0 ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 font-extrabold' :
+                              idx === 1 ? 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300' :
+                                idx === 2 ? 'bg-orange-500/15 text-orange-600 dark:text-orange-400' :
+                                  'bg-slate-100 dark:bg-zinc-800/60 text-slate-400'
+                            }`}>
                             #{idx + 1}
                           </span>
                           <div className="min-w-0">
@@ -2614,11 +2629,10 @@ export default function AdminDashboard() {
                           </div>
                           {item.available_stock !== null && (
                             <span
-                              className={`text-[9px] font-semibold block ${
-                                item.available_stock <= 5
+                              className={`text-[9px] font-semibold block ${item.available_stock <= 5
                                   ? 'text-amber-600 dark:text-amber-400 font-bold'
                                   : 'text-slate-400 dark:text-zinc-500'
-                              }`}
+                                }`}
                             >
                               {item.available_stock} in stock
                             </span>
@@ -2715,13 +2729,12 @@ export default function AdminDashboard() {
                             <span className="font-black text-xs text-slate-900 dark:text-white">
                               Bill {bill.bill_number}
                             </span>
-                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase ${
-                              bill.payment_method === 'upi'
+                            <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase ${bill.payment_method === 'upi'
                                 ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
                                 : bill.payment_method === 'partial'
-                                ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
-                                : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                            }`}>
+                                  ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400'
+                                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              }`}>
                               {bill.payment_method}
                             </span>
                           </div>
@@ -2881,11 +2894,10 @@ export default function AdminDashboard() {
                             {p.name}
                           </h4>
                           <span
-                            className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${
-                              p.status === 'active'
+                            className={`text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ${p.status === 'active'
                                 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                                 : 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
-                            }`}
+                              }`}
                           >
                             {p.status || 'active'}
                           </span>
@@ -2904,11 +2916,10 @@ export default function AdminDashboard() {
                         {p.location ? p.location.formatted_path || p.location.label : 'Unassigned'}
                       </span>
                       <span
-                        className={`font-bold ${
-                          (p.total_available_stock ?? p.inventory?.[0]?.available_quantity ?? 10) <= 3
+                        className={`font-bold ${(p.total_available_stock ?? p.inventory?.[0]?.available_quantity ?? 10) <= 3
                             ? 'text-amber-600 dark:text-amber-400'
                             : 'text-emerald-600 dark:text-emerald-400'
-                        }`}
+                          }`}
                       >
                         {p.total_available_stock ?? p.inventory?.[0]?.available_quantity ?? 10} in stock
                       </span>
@@ -3002,22 +3013,20 @@ export default function AdminDashboard() {
                           </td>
                           <td className="p-3.5">
                             <span
-                              className={`font-semibold ${
-                                (p.total_available_stock ?? p.inventory?.[0]?.available_quantity ?? 10) <= 3
+                              className={`font-semibold ${(p.total_available_stock ?? p.inventory?.[0]?.available_quantity ?? 10) <= 3
                                   ? 'text-amber-600 dark:text-amber-400'
                                   : 'text-emerald-600 dark:text-emerald-400'
-                              }`}
+                                }`}
                             >
                               {p.total_available_stock ?? p.inventory?.[0]?.available_quantity ?? 10} units
                             </span>
                           </td>
                           <td className="p-3.5">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                p.status === 'active'
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${p.status === 'active'
                                   ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                                   : 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
-                              }`}
+                                }`}
                             >
                               {p.status || 'active'}
                             </span>
@@ -3097,33 +3106,30 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   onClick={() => setInventoryStatusFilter('all')}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
-                    inventoryStatusFilter === 'all'
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors ${inventoryStatusFilter === 'all'
                       ? 'bg-blue-600 text-white'
                       : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800'
-                  }`}
+                    }`}
                 >
                   All ({inventoryItems.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setInventoryStatusFilter('low_stock')}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
-                    inventoryStatusFilter === 'low_stock'
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors ${inventoryStatusFilter === 'low_stock'
                       ? 'bg-amber-600 text-white'
                       : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800'
-                  }`}
+                    }`}
                 >
                   Low Stock
                 </button>
                 <button
                   type="button"
                   onClick={() => setInventoryStatusFilter('in_stock')}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
-                    inventoryStatusFilter === 'in_stock'
+                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors ${inventoryStatusFilter === 'in_stock'
                       ? 'bg-emerald-600 text-white'
                       : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800'
-                  }`}
+                    }`}
                 >
                   Healthy Stock
                 </button>
@@ -3152,11 +3158,10 @@ export default function AdminDashboard() {
                         </div>
                       </div>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          inv.status === 'low_stock'
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${inv.status === 'low_stock'
                             ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                             : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                        }`}
+                          }`}
                       >
                         {inv.status}
                       </span>
@@ -3228,11 +3233,10 @@ export default function AdminDashboard() {
                           </td>
                           <td className="p-3.5">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                inv.status === 'low_stock'
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${inv.status === 'low_stock'
                                   ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20'
                                   : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
-                              }`}
+                                }`}
                             >
                               {inv.status}
                             </span>
@@ -3369,33 +3373,30 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setQueueStatusFilter('all')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
-                  queueStatusFilter === 'all'
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${queueStatusFilter === 'all'
                     ? 'bg-blue-600 text-white'
                     : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800'
-                }`}
+                  }`}
               >
                 All Requests ({requestsList.length})
               </button>
               <button
                 type="button"
                 onClick={() => setQueueStatusFilter('waiting')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
-                  queueStatusFilter === 'waiting'
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${queueStatusFilter === 'waiting'
                     ? 'bg-amber-600 text-white'
                     : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800'
-                }`}
+                  }`}
               >
                 Waiting for Staff
               </button>
               <button
                 type="button"
                 onClick={() => setQueueStatusFilter('reservations')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-                  queueStatusFilter === 'reservations'
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 ${queueStatusFilter === 'reservations'
                     ? 'bg-purple-600 text-white'
                     : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800'
-                }`}
+                  }`}
               >
                 <Bookmark className="w-3.5 h-3.5" />
                 Reservations ({requestsList.filter(r => r.request_type === 'reservation').length})
@@ -3403,22 +3404,20 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setQueueStatusFilter('in_progress')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
-                  queueStatusFilter === 'in_progress'
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${queueStatusFilter === 'in_progress'
                     ? 'bg-blue-600 text-white'
                     : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800'
-                }`}
+                  }`}
               >
                 In Progress
               </button>
               <button
                 type="button"
                 onClick={() => setQueueStatusFilter('completed')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${
-                  queueStatusFilter === 'completed'
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-colors ${queueStatusFilter === 'completed'
                     ? 'bg-emerald-600 text-white'
                     : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border border-slate-200 dark:border-zinc-800'
-                }`}
+                  }`}
               >
                 Completed
               </button>
@@ -3434,11 +3433,10 @@ export default function AdminDashboard() {
                 filteredRequests.map((req) => (
                   <div
                     key={req.id}
-                    className={`p-4 rounded-2xl bg-white dark:bg-[#18181B] border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
-                      req.request_type === 'reservation'
+                    className={`p-4 rounded-2xl bg-white dark:bg-[#18181B] border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${req.request_type === 'reservation'
                         ? 'border-purple-500/40 hover:border-purple-500/70'
                         : 'border-slate-200 dark:border-zinc-800'
-                    }`}
+                      }`}
                   >
                     <div className="space-y-1.5 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -3453,13 +3451,12 @@ export default function AdminDashboard() {
                         )}
                         <RequestStatusBadge status={req.status} size="sm" />
                         <span
-                          className={`text-[10px] uppercase font-extrabold px-2 py-0.5 rounded ${
-                            req.priority === 'urgent'
+                          className={`text-[10px] uppercase font-extrabold px-2 py-0.5 rounded ${req.priority === 'urgent'
                               ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                               : req.priority === 'high'
-                              ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                              : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
-                          }`}
+                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
+                            }`}
                         >
                           {req.priority}
                         </span>
@@ -3573,13 +3570,12 @@ export default function AdminDashboard() {
                       </div>
 
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                          emp.status === 'online'
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${emp.status === 'online'
                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                             : emp.status === 'busy'
-                            ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                            : 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border-slate-300 dark:border-zinc-700'
-                        }`}
+                              ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                              : 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 border-slate-300 dark:border-zinc-700'
+                          }`}
                       >
                         {emp.status}
                       </span>
@@ -3755,14 +3751,13 @@ export default function AdminDashboard() {
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-white/10 text-blue-200 border border-white/15 backdrop-blur-md">
                       <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                      <span>ShopFlow Retail OS • Brand Studio</span>
+                      <span>ShopsFlow Retail OS • Brand Studio</span>
                     </span>
 
-                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold backdrop-blur-md border ${
-                      settingsForm.is_open
+                    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold backdrop-blur-md border ${settingsForm.is_open
                         ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                         : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                    }`}>
+                      }`}>
                       <span className={`w-2 h-2 rounded-full ${settingsForm.is_open ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
                       <span>{settingsForm.is_open ? 'Showroom Online & Active' : 'Showroom Operating Private'}</span>
                     </span>
@@ -3825,21 +3820,19 @@ export default function AdminDashboard() {
 
             {/* EXECUTIVE SEGMENTED STUDIO DOCK */}
             <div className="p-1.5 rounded-2xl bg-slate-200/60 dark:bg-zinc-900/90 border border-slate-300/60 dark:border-zinc-800/80 backdrop-blur-xl shadow-sm flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-              
+
               <button
                 type="button"
                 onClick={() => setSettingsActiveTab('identity')}
-                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${
-                  settingsActiveTab === 'identity'
+                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${settingsActiveTab === 'identity'
                     ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-md border border-slate-200/80 dark:border-zinc-700/80'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-zinc-800/40'
-                }`}
+                  }`}
               >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${
-                  settingsActiveTab === 'identity'
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${settingsActiveTab === 'identity'
                     ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25 scale-105'
                     : 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
-                }`}>
+                  }`}>
                   <Store className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -3853,17 +3846,15 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setSettingsActiveTab('location')}
-                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${
-                  settingsActiveTab === 'location'
+                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${settingsActiveTab === 'location'
                     ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-md border border-slate-200/80 dark:border-zinc-700/80'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-zinc-800/40'
-                }`}
+                  }`}
               >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${
-                  settingsActiveTab === 'location'
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${settingsActiveTab === 'location'
                     ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25 scale-105'
                     : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                }`}>
+                  }`}>
                   <MapPin className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -3877,17 +3868,15 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setSettingsActiveTab('contact')}
-                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${
-                  settingsActiveTab === 'contact'
+                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${settingsActiveTab === 'contact'
                     ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-md border border-slate-200/80 dark:border-zinc-700/80'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-zinc-800/40'
-                }`}
+                  }`}
               >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${
-                  settingsActiveTab === 'contact'
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${settingsActiveTab === 'contact'
                     ? 'bg-purple-600 text-white shadow-md shadow-purple-600/25 scale-105'
                     : 'bg-purple-500/15 text-purple-600 dark:text-purple-400'
-                }`}>
+                  }`}>
                   <Wifi className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -3901,17 +3890,15 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setSettingsActiveTab('theme')}
-                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${
-                  settingsActiveTab === 'theme'
+                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${settingsActiveTab === 'theme'
                     ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-md border border-slate-200/80 dark:border-zinc-700/80'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-zinc-800/40'
-                }`}
+                  }`}
               >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${
-                  settingsActiveTab === 'theme'
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${settingsActiveTab === 'theme'
                     ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/25 scale-105'
                     : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                }`}>
+                  }`}>
                   <Palette className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -3930,17 +3917,15 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setSettingsActiveTab('actions')}
-                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${
-                  settingsActiveTab === 'actions'
+                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${settingsActiveTab === 'actions'
                     ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-md border border-slate-200/80 dark:border-zinc-700/80'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-zinc-800/40'
-                }`}
+                  }`}
               >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${
-                  settingsActiveTab === 'actions'
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${settingsActiveTab === 'actions'
                     ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25 scale-105'
                     : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                }`}>
+                  }`}>
                   <MessageCircle className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -3959,17 +3944,15 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setSettingsActiveTab('billing')}
-                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${
-                  settingsActiveTab === 'billing'
+                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${settingsActiveTab === 'billing'
                     ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-md border border-slate-200/80 dark:border-zinc-700/80'
                     : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-zinc-800/40'
-                }`}
+                  }`}
               >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${
-                  settingsActiveTab === 'billing'
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${settingsActiveTab === 'billing'
                     ? 'bg-rose-600 text-white shadow-md shadow-rose-600/25 scale-105'
                     : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                }`}>
+                  }`}>
                   <Receipt className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -3985,1303 +3968,1327 @@ export default function AdminDashboard() {
                 </div>
               </button>
 
+              <button
+                type="button"
+                onClick={() => setSettingsActiveTab('subscription')}
+                className={`flex-1 min-w-[210px] p-2.5 rounded-xl text-left transition-all flex items-center gap-3 cursor-pointer ${settingsActiveTab === 'subscription'
+                    ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-md border border-slate-200/80 dark:border-zinc-700/80'
+                    : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/40 dark:hover:bg-zinc-800/40'
+                  }`}
+              >
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform ${settingsActiveTab === 'subscription'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25 scale-105'
+                    : 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
+                  }`}>
+                  <CreditCard className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-extrabold text-xs tracking-tight truncate">Plan & Checkout</span>
+                    <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase tracking-wider bg-blue-600 text-white">
+                      3M/6M/1Y
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-slate-500 dark:text-zinc-400 block truncate">
+                    35-day trial & 3/6/12M plan billing
+                  </span>
+                </div>
+              </button>
+
             </div>
 
             {/* TAB CONTENT PANELS */}
-            <form onSubmit={handleSaveStoreSettings} className="space-y-6">
-              {/* TAB 1: FRONTSTORE THEME & BRANDING STUDIO */}
-              {settingsActiveTab === 'theme' && (
-                <StorefrontThemeCustomizer
-                  settingsForm={settingsForm}
-                  setSettingsForm={setSettingsForm}
-                  shopSlug={currentShop.slug}
-                  isSaving={isSavingSettings}
-                  onSave={handleSaveStoreSettings}
-                />
-              )}
+            {settingsActiveTab === 'subscription' ? (
+              <SubscriptionBillingTab
+                showToast={showToast}
+                onSubscriptionUpdated={setSubscriptionSummary}
+              />
+            ) : (
+              <form onSubmit={handleSaveStoreSettings} className="space-y-6">
+                {/* TAB 1: FRONTSTORE THEME & BRANDING STUDIO */}
+                {settingsActiveTab === 'theme' && (
+                  <StorefrontThemeCustomizer
+                    settingsForm={settingsForm}
+                    setSettingsForm={setSettingsForm}
+                    shopSlug={currentShop.slug}
+                    isSaving={isSavingSettings}
+                    onSave={handleSaveStoreSettings}
+                  />
+                )}
 
-              {/* TAB 2: BRAND IDENTITY & LOGO VAULT */}
-              {settingsActiveTab === 'identity' && (
-                <div className="space-y-6 animate-fade-in">
-                  {/* CARD 1: OFFICIAL LOGO VAULT */}
-                  <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                          <Store className="w-4 h-4" />
+                {/* TAB 2: BRAND IDENTITY & LOGO VAULT */}
+                {settingsActiveTab === 'identity' && (
+                  <div className="space-y-6 animate-fade-in">
+                    {/* CARD 1: OFFICIAL LOGO VAULT */}
+                    <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                            <Store className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                              Official Logo Vault & Brand Icon
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-zinc-400">
+                              Rendered across your digital showroom header, customer staff alert cards, and shelf QR codes.
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                            Official Logo Vault & Brand Icon
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400">
-                            Rendered across your digital showroom header, customer staff alert cards, and shelf QR codes.
-                          </p>
-                        </div>
-                      </div>
-                      <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800 self-start sm:self-auto">
-                        Customer-Facing Asset
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                      {/* Left: Dual Preview Studio */}
-                      <div className="lg:col-span-5 p-5 rounded-2xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 flex flex-col items-center text-center space-y-4">
-                        <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider">
-                          Live Render Preview
+                        <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800 self-start sm:self-auto">
+                          Customer-Facing Asset
                         </span>
-
-                        {/* Dual Mode Preview Tiles */}
-                        <div className="flex items-center gap-4">
-                          {/* Light Background Check */}
-                          <div className="space-y-1.5 text-center">
-                            <div className="w-24 h-24 rounded-2xl bg-white border-2 border-slate-200 shadow-md p-2 flex items-center justify-center overflow-hidden relative group">
-                              {settingsForm.logo_url ? (
-                                <img
-                                  src={settingsForm.logo_url}
-                                  alt="Store Logo Light Preview"
-                                  className="w-full h-full object-contain"
-                                />
-                              ) : (
-                                <div className="w-full h-full bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white font-black text-2xl">
-                                  {settingsForm.name ? settingsForm.name.charAt(0).toUpperCase() : 'S'}
-                                </div>
-                              )}
-                            </div>
-                            <span className="text-[10px] font-bold text-slate-500">Light Mode</span>
-                          </div>
-
-                          {/* Dark Background Check */}
-                          <div className="space-y-1.5 text-center">
-                            <div className="w-24 h-24 rounded-2xl bg-[#09090B] border-2 border-zinc-800 shadow-md p-2 flex items-center justify-center overflow-hidden relative group">
-                              {settingsForm.logo_url ? (
-                                <img
-                                  src={settingsForm.logo_url}
-                                  alt="Store Logo Dark Preview"
-                                  className="w-full h-full object-contain"
-                                />
-                              ) : (
-                                <div className="w-full h-full bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white font-black text-2xl">
-                                  {settingsForm.name ? settingsForm.name.charAt(0).toUpperCase() : 'S'}
-                                </div>
-                              )}
-                            </div>
-                            <span className="text-[10px] font-bold text-slate-500">Dark Mode</span>
-                          </div>
-                        </div>
-
-                        <div className="space-y-1 w-full">
-                          <p className="text-xs font-black text-slate-800 dark:text-zinc-200 truncate">
-                            {settingsForm.name || 'Store Name'}
-                          </p>
-                          <p className="text-[11px] text-slate-400">
-                            Square 1:1 format recommended for crisp customer presentation
-                          </p>
-                        </div>
-
-                        {settingsForm.logo_url && (
-                          <div className="flex items-center gap-2 pt-1 border-t border-slate-200 dark:border-zinc-800 w-full justify-center">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setCropperModal({
-                                  isOpen: true,
-                                  imageSrc: settingsForm.logo_url,
-                                  type: 'logo',
-                                  targetIndex: null,
-                                  originalFile: null,
-                                  title: 'Crop & Reframe Store Logo',
-                                  aspectRatio: '1:1',
-                                  circularCrop: false,
-                                });
-                              }}
-                              className="px-3 py-1.5 rounded-lg text-xs font-bold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center gap-1.5 transition-colors cursor-pointer"
-                              title="Crop and reframe store logo"
-                            >
-                              <Crop className="w-3.5 h-3.5" />
-                              <span>Edit</span>
-                            </button>
-                            <span className="text-slate-300 dark:text-zinc-700">·</span>
-                            <button
-                              type="button"
-                              onClick={() => setSettingsForm({ ...settingsForm, logo_url: '' })}
-                              className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1.5 transition-colors cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Remove</span>
-                            </button>
-                          </div>
-                        )}
                       </div>
 
-                      {/* Right: Upload Dropzone & Direct URL Switcher */}
-                      <div className="lg:col-span-7 space-y-4">
-                        <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 w-fit">
-                          <button
-                            type="button"
-                            onClick={() => setLogoInputMode('upload')}
-                            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              logoInputMode === 'upload'
-                                ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-sm'
-                                : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400'
-                            }`}
-                          >
-                            Upload File Directly
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setLogoInputMode('url')}
-                            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              logoInputMode === 'url'
-                                ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-sm'
-                                : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400'
-                            }`}
-                          >
-                            Provide Image Link URL
-                          </button>
-                        </div>
-
-                        {logoInputMode === 'upload' ? (
-                          <div className="relative border-2 border-dashed border-slate-300 dark:border-zinc-700 hover:border-blue-500 dark:hover:border-blue-500 rounded-3xl p-6 sm:p-8 text-center bg-slate-50/50 dark:bg-zinc-900/30 hover:bg-blue-50/20 dark:hover:bg-blue-950/10 transition-all cursor-pointer group">
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={handleLogoUpload}
-                              disabled={isUploadingLogo}
-                              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                            />
-                            <div className="flex flex-col items-center justify-center space-y-2 pointer-events-none">
-                              <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm">
-                                {isUploadingLogo ? (
-                                  <Loader2 className="w-6 h-6 animate-spin" />
-                                ) : (
-                                  <UploadCloud className="w-6 h-6" />
-                                )}
-                              </div>
-                              <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
-                                {isUploadingLogo ? 'Uploading logo to studio vault...' : 'Click or drop logo image here'}
-                              </span>
-                              <p className="text-xs text-slate-400 max-w-sm">
-                                High-res PNG with transparent background recommended. SVG, JPG, WebP also supported up to 10MB.
-                              </p>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="space-y-2">
-                            <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                              Direct Web Image Link
-                            </label>
-                            <input
-                              type="url"
-                              placeholder="https://yourbrand.com/assets/logo.png"
-                              value={settingsForm.logo_url}
-                              onChange={(e) => setSettingsForm({ ...settingsForm, logo_url: e.target.value })}
-                              className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                            />
-                            <span className="text-[11px] text-slate-400 block">
-                              Paste an HTTPS link to your hosted brand logo image.
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* CARD 2: STORE NAMING & SHOWROOM NARRATIVE */}
-                  <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
-                    <div className="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-zinc-800">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                        <Sparkles className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                          Store Narrative & Brand Identity
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-zinc-400">
-                          Configure how your store introduces itself in headers, search results, and customer invites.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                          <span>Store / Showroom Name *</span>
-                          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">Required</span>
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. Apex Flagship Audio & Tech"
-                          value={settingsForm.name}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          Brand Tagline / Showroom Motto
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Curated Audiophile Excellence & Guided In-Store Trials"
-                          value={settingsForm.tagline}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, tagline: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2 space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                          <span>Showroom Bio & Brand Narrative</span>
-                          <span className="text-[10px] text-slate-400">Appears in showroom header and footer</span>
-                        </label>
-                        <textarea
-                          rows={3}
-                          placeholder="Introduce your retail space, signature specialties, or private floor consultation experience..."
-                          value={settingsForm.description}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, description: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3.5 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium leading-relaxed focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* CARD 3: OPERATING ENGINE & AI PROCESSING */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Operating Status Engine */}
-                    <div className="p-6 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none flex flex-col justify-between gap-4">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-2">
-                          <span className={`w-3 h-3 rounded-full ${settingsForm.is_open ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
-                          <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">
-                            Physical Store Operating Status
-                          </h4>
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
-                          When open, customers inside your store can scan shelf QR codes and alert floor staff. When paused, inquiries are queued for next opening.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setSettingsForm({ ...settingsForm, is_open: !settingsForm.is_open })}
-                        className={`w-full py-3 px-4 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                          settingsForm.is_open
-                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25'
-                            : 'bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/25'
-                        }`}
-                      >
-                        <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                        <span>{settingsForm.is_open ? 'Showroom Open to Public (Active)' : 'Showroom Operating Private (Paused)'}</span>
-                      </button>
-                    </div>
-
-                    {/* AI Background Removal Studio Engine */}
-                    <div className="p-6 rounded-3xl bg-gradient-to-br from-purple-500/10 via-indigo-500/10 to-blue-500/10 border border-purple-200/80 dark:border-purple-900/50 shadow-xl shadow-purple-500/5 flex flex-col justify-between gap-4">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-xl bg-purple-600 text-white flex items-center justify-center">
-                            <Sparkles className="w-3.5 h-3.5" />
-                          </div>
-                          <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">
-                            AI Instant Product Cutout Studio
-                          </h4>
-                          <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase tracking-wider bg-purple-600 text-white">
-                            AI
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                        {/* Left: Dual Preview Studio */}
+                        <div className="lg:col-span-5 p-5 rounded-2xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 flex flex-col items-center text-center space-y-4">
+                          <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider">
+                            Live Render Preview
                           </span>
-                        </div>
-                        <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
-                          Automatically isolate products from distracting showroom background photos taken on smartphones into clean, high-end catalog cutouts.
-                        </p>
-                      </div>
 
-                      <button
-                        type="button"
-                        onClick={toggleAutoRemoveBg}
-                        className={`w-full py-3 px-4 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                          settingsForm.auto_remove_bg
-                            ? 'bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/25 ring-2 ring-purple-400/40'
-                            : 'bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-700 border border-slate-200 dark:border-zinc-700'
-                        }`}
-                      >
-                        <span className={`w-2 h-2 rounded-full ${settingsForm.auto_remove_bg ? 'bg-white animate-pulse' : 'bg-slate-400'}`} />
-                        <span>{settingsForm.auto_remove_bg ? 'Auto AI Cutout: Enabled' : 'Auto AI Cutout: Disabled'}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: FLOOR LOCATION & ROUTING */}
-              {settingsActiveTab === 'location' && (
-                <div className="space-y-6 animate-fade-in">
-                  <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                          <MapPin className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                            Showroom Coordinates & Floor Micro-Routing
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400">
-                            Guide customers straight to your showroom door and specific floor sections in commercial complexes.
-                          </p>
-                        </div>
-                      </div>
-                      <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 self-start sm:self-auto">
-                        In-Store Navigation
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      <div className="sm:col-span-2 space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                          <span>Showroom Street Address *</span>
-                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">Primary Location</span>
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          placeholder="e.g. Unit 402, Level 4, Silicon Galleria, 100 Feet Road"
-                          value={settingsForm.address}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, address: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          Floor / Mall Wing / Landmark Routing
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Ground Floor, Directly Opposite East Atrium Escalator"
-                          value={settingsForm.landmark}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, landmark: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                        <span className="text-[10px] text-slate-400">
-                          Crucial for shoppers navigating large shopping malls or tech parks.
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          City
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Bengaluru"
-                          value={settingsForm.city}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, city: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          State / Province
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Karnataka"
-                          value={settingsForm.state}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, state: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          Postal / PIN Code
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 560038"
-                          value={settingsForm.postal_code}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, postal_code: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-mono font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Showroom Navigation Card Preview */}
-                    <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/40 flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                        <MapPin className="w-4 h-4" />
-                      </div>
-                      <div className="space-y-0.5">
-                        <span className="text-xs font-extrabold text-emerald-950 dark:text-emerald-200">
-                          Customer View Preview:
-                        </span>
-                        <p className="text-xs text-emerald-800 dark:text-emerald-300">
-                          {settingsForm.address || 'Street Address'}, {settingsForm.landmark ? `(${settingsForm.landmark})` : ''} {settingsForm.city ? `· ${settingsForm.city}` : ''} {settingsForm.postal_code}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 4: GUEST DESK, WI-FI & PERKS */}
-              {settingsActiveTab === 'contact' && (
-                <div className="space-y-6 animate-fade-in">
-                  {/* CARD 1: DIRECT CONCIERGE & DESK */}
-                  <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                          <Phone className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                            Customer Concierge & Support Desk
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400">
-                            Establish immediate contact touchpoints for in-store shoppers and remote inquiries.
-                          </p>
-                        </div>
-                      </div>
-                      <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400 border border-purple-200 dark:border-purple-800 self-start sm:self-auto">
-                        Direct Channels
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          Showroom Desk Phone
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="+91 98765 43210"
-                          value={settingsForm.phone}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, phone: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                          <span>WhatsApp Business Desk</span>
-                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">1-Tap Connect</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="+91 98765 43210"
-                          value={settingsForm.whatsapp_number}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, whatsapp_number: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                        <span className="text-[10px] text-slate-400">
-                          Renders a dedicated floating WhatsApp button on customer digital showroom.
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          Store Support Email
-                        </label>
-                        <input
-                          type="email"
-                          placeholder="concierge@yourbrand.com"
-                          value={settingsForm.email}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, email: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          Verified Operating Hours
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="Mon - Sat: 10:00 AM - 9:30 PM | Sun: 11:00 AM - 8:00 PM"
-                          value={settingsForm.opening_hours}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, opening_hours: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* CARD 2: VIP SHOPPER WI-FI & ANNOUNCEMENT AMENITIES */}
-                  <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
-                    <div className="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-zinc-800">
-                      <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                        <Wifi className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                          In-Store Wi-Fi Concierge & Shopper Ribbon
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-zinc-400">
-                          Provide complimentary high-speed connectivity to guests browsing your physical catalog.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          Showroom Wi-Fi Network Name (SSID)
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Apex_VIP_Guest"
-                          value={settingsForm.wifi_ssid}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, wifi_ssid: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          Wi-Fi Security Key / Password
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Welcome2026 (Leave blank for open network)"
-                          value={settingsForm.wifi_password}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, wifi_password: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-mono font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2 space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                          <span>Live Customer Announcement Ribbon</span>
-                          <span className="text-[10px] text-amber-500 font-bold">Top Ticker Ribbon</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 🎉 Grand Festival: 10% instant bundle discount when you ask floor staff!"
-                          value={settingsForm.announcement}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, announcement: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="sm:col-span-2 space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                          Showroom Exchange & Warranty Commitment
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 7 Days Hassle-Free In-Store Replacement on all electronics"
-                          value={settingsForm.exchange_policy}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, exchange_policy: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* CARD 3: SOCIAL MEDIA & BRAND PROFILES */}
-                  <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
-                    <div className="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-zinc-800">
-                      <div className="w-9 h-9 rounded-xl bg-pink-500/10 text-pink-600 dark:text-pink-400 flex items-center justify-center">
-                        <Globe className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                          Brand Social Ecosystem
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-zinc-400">
-                          Connected channels displayed in your digital showroom footer for social trust.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-lg bg-pink-500/10 text-pink-600 flex items-center justify-center text-xs">📸</span>
-                          <span>Instagram</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="@yourbrand"
-                          value={settingsForm.social_links.instagram}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              social_links: { ...settingsForm.social_links, instagram: e.target.value },
-                            })
-                          }
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-pink-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center text-xs">📘</span>
-                          <span>Facebook</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="facebook.com/yourbrand"
-                          value={settingsForm.social_links.facebook}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              social_links: { ...settingsForm.social_links, facebook: e.target.value },
-                            })
-                          }
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-lg bg-slate-500/10 text-slate-900 dark:text-white flex items-center justify-center text-xs font-bold">𝕏</span>
-                          <span>X (Twitter)</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="@yourbrand"
-                          value={settingsForm.social_links.twitter}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              social_links: { ...settingsForm.social_links, twitter: e.target.value },
-                            })
-                          }
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-slate-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-lg bg-red-500/10 text-red-600 flex items-center justify-center text-xs">▶️</span>
-                          <span>YouTube</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="youtube.com/@yourbrand"
-                          value={settingsForm.social_links.youtube}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              social_links: { ...settingsForm.social_links, youtube: e.target.value },
-                            })
-                          }
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-red-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
-                          <Globe className="w-4 h-4 text-blue-500" />
-                          <span>Official Website</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="www.yourbrand.com"
-                          value={settingsForm.social_links.website}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              social_links: { ...settingsForm.social_links, website: e.target.value },
-                            })
-                          }
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
-                          <span className="w-5 h-5 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center text-xs">💼</span>
-                          <span>LinkedIn</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="linkedin.com/company/yourbrand"
-                          value={settingsForm.social_links.linkedin}
-                          onChange={(e) =>
-                            setSettingsForm({
-                              ...settingsForm,
-                              social_links: { ...settingsForm.social_links, linkedin: e.target.value },
-                            })
-                          }
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 4: WHATSAPP, ACTION BUTTONS & ADVANCE PAYMENT QR */}
-              {settingsActiveTab === 'actions' && (
-                <div className="space-y-6 animate-fade-in">
-                  {/* CARD 1: PRIMARY ACTION BUTTON MODE & LABELS */}
-                  <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                          <MessageCircle className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                            Product Action Button & Customer Journey
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400">
-                            Configure how shoppers interact with product items on their phones: In-Store floor assistance, direct WhatsApp order, or both.
-                          </p>
-                        </div>
-                      </div>
-                      <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 self-start sm:self-auto">
-                        Conversion & Sales
-                      </span>
-                    </div>
-
-                    {/* Mode Selection Cards */}
-                    <div className="space-y-2">
-                      <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                        Select Button Mode for Product Details Modal
-                      </label>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-                        {/* Mode 1: SHOW ME */}
-                        <div
-                          onClick={() => setSettingsForm({ ...settingsForm, action_button_mode: 'show_me' })}
-                          className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
-                            settingsForm.action_button_mode === 'show_me'
-                              ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/20 shadow-md ring-2 ring-blue-500/20'
-                              : 'border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 bg-slate-50/50 dark:bg-zinc-900/40'
-                          }`}
-                        >
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <span className="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-600 flex items-center justify-center font-bold text-xs">
-                                🛎️
-                              </span>
-                              {settingsForm.action_button_mode === 'show_me' && (
-                                <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">
-                                  ✓
-                                </span>
-                              )}
-                            </div>
-                            <h4 className="font-extrabold text-xs text-slate-900 dark:text-white">
-                              In-Store "SHOW ME" Only
-                            </h4>
-                            <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                              Default floor experience. Alerts on-duty sales staff via WebSocket to fetch the item directly to customer.
-                            </p>
-                          </div>
-                          <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-zinc-800 flex items-center gap-1.5 text-[10px] font-bold text-blue-600 dark:text-blue-400">
-                            <span>Best for Walk-In Showrooms</span>
-                          </div>
-                        </div>
-
-                        {/* Mode 2: WhatsApp Direct */}
-                        <div
-                          onClick={() => setSettingsForm({ ...settingsForm, action_button_mode: 'whatsapp' })}
-                          className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
-                            settingsForm.action_button_mode === 'whatsapp'
-                              ? 'border-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-md ring-2 ring-emerald-500/20'
-                              : 'border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 bg-slate-50/50 dark:bg-zinc-900/40'
-                          }`}
-                        >
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center font-bold text-xs">
-                                💬
-                              </span>
-                              {settingsForm.action_button_mode === 'whatsapp' && (
-                                <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px]">
-                                  ✓
-                                </span>
-                              )}
-                            </div>
-                            <h4 className="font-extrabold text-xs text-slate-900 dark:text-white">
-                              Direct WhatsApp Button
-                            </h4>
-                            <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                              Converts "SHOW ME" into a WhatsApp button. Customer sends item details or pays advance via UPI QR before messaging.
-                            </p>
-                          </div>
-                          <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-zinc-800 flex items-center gap-1.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                            <span>Best for Remote / WhatsApp Orders</span>
-                          </div>
-                        </div>
-
-                        {/* Mode 3: Both Buttons */}
-                        <div
-                          onClick={() => setSettingsForm({ ...settingsForm, action_button_mode: 'both' })}
-                          className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${
-                            settingsForm.action_button_mode === 'both'
-                              ? 'border-purple-600 bg-purple-50/50 dark:bg-purple-950/20 shadow-md ring-2 ring-purple-500/20'
-                              : 'border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 bg-slate-50/50 dark:bg-zinc-900/40'
-                          }`}
-                        >
-                          <div className="space-y-2">
-                            <div className="flex items-center justify-between">
-                              <span className="w-7 h-7 rounded-lg bg-purple-500/15 text-purple-600 flex items-center justify-center font-bold text-xs">
-                                ⚡
-                              </span>
-                              {settingsForm.action_button_mode === 'both' && (
-                                <span className="w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center text-[10px]">
-                                  ✓
-                                </span>
-                              )}
-                            </div>
-                            <h4 className="font-extrabold text-xs text-slate-900 dark:text-white">
-                              Dual Action (Both Buttons)
-                            </h4>
-                            <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
-                              Presents both "SHOW ME" and "WhatsApp" buttons side-by-side in the action footer for maximum flexibility.
-                            </p>
-                          </div>
-                          <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-zinc-800 flex items-center gap-1.5 text-[10px] font-bold text-purple-600 dark:text-purple-400">
-                            <span>Hybrid In-Store + WhatsApp</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Customizable Button Text & WhatsApp Destination */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-2">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                          <span>WhatsApp Button Label</span>
-                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">CTA Text</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. ORDER ON WHATSAPP"
-                          value={settingsForm.action_button_label}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, action_button_label: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                          <span>"SHOW ME" Button Label</span>
-                          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">Floor CTA</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. SHOW ME"
-                          value={settingsForm.action_button_show_me_label}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, action_button_show_me_label: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                          <span>Store WhatsApp Number *</span>
-                          <span className="text-[10px] text-emerald-600 font-bold">With Country Code</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. +91 9876543210"
-                          value={settingsForm.whatsapp_number}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, whatsapp_number: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* CARD 2: ADVANCE PAYMENT & UPI QR CODE CONFIGURATION */}
-                  <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-zinc-800">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-                          <CreditCard className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                            Advance Payment & Store QR Code Settings
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400">
-                            Prompt customers to pay a token amount via UPI/QR code to hold the product before forwarding order confirmation to WhatsApp.
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Advance Payment Toggle */}
-                      <button
-                        type="button"
-                        onClick={() => setSettingsForm({ ...settingsForm, enable_advance_payment: !settingsForm.enable_advance_payment })}
-                        className={`px-4 py-2 rounded-2xl font-extrabold text-xs flex items-center gap-2 transition-all cursor-pointer ${
-                          settingsForm.enable_advance_payment
-                            ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/25 ring-2 ring-purple-400/40'
-                            : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200'
-                        }`}
-                      >
-                        <span className={`w-2 h-2 rounded-full ${settingsForm.enable_advance_payment ? 'bg-white animate-pulse' : 'bg-slate-400'}`} />
-                        <span>{settingsForm.enable_advance_payment ? 'Advance Payment: Active' : 'Advance Payment: Disabled'}</span>
-                      </button>
-                    </div>
-
-                    {settingsForm.enable_advance_payment ? (
-                      <div className="space-y-6 animate-fade-in">
-                        {/* Token Amount Configuration */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 p-5 rounded-2xl bg-purple-500/5 border border-purple-200/70 dark:border-purple-900/40">
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                              Advance Amount Calculation
-                            </label>
-                            <div className="flex items-center gap-3">
-                              <button
-                                type="button"
-                                onClick={() => setSettingsForm({ ...settingsForm, advance_amount_type: 'fixed' })}
-                                className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
-                                  settingsForm.advance_amount_type === 'fixed'
-                                    ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
-                                    : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
-                                }`}
-                              >
-                                Fixed Token (₹)
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setSettingsForm({ ...settingsForm, advance_amount_type: 'percentage' })}
-                                className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${
-                                  settingsForm.advance_amount_type === 'percentage'
-                                    ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
-                                    : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
-                                }`}
-                              >
-                                Percentage (%)
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                              <span>Advance Value {settingsForm.advance_amount_type === 'percentage' ? '(%)' : '(₹)'}</span>
-                              <span className="text-[10px] text-purple-600 dark:text-purple-400 font-bold">
-                                {settingsForm.advance_amount_type === 'percentage' ? 'e.g. 15%' : 'e.g. ₹500'}
-                              </span>
-                            </label>
-                            <input
-                              type="number"
-                              min="1"
-                              placeholder={settingsForm.advance_amount_type === 'percentage' ? '15' : '500'}
-                              value={settingsForm.advance_amount_value}
-                              onChange={(e) => setSettingsForm({ ...settingsForm, advance_amount_value: e.target.value })}
-                              className="w-full bg-white dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-bold focus:ring-2 focus:ring-purple-500 focus:outline-none"
-                            />
-                          </div>
-                        </div>
-
-                        {/* UPI Details & QR Image */}
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                          {/* Left: UPI VPA and Merchant Name */}
-                          <div className="lg:col-span-7 space-y-4">
-                            <div className="space-y-1.5">
-                              <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                                <span>Store UPI ID / VPA *</span>
-                                <span className="text-[10px] text-slate-500">GPay / PhonePe / Paytm / BHIM</span>
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="e.g. yourstore@okhdfcbank or merchant@upi"
-                                value={settingsForm.upi_id}
-                                onChange={(e) => setSettingsForm({ ...settingsForm, upi_id: e.target.value })}
-                                className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-mono font-bold focus:ring-2 focus:ring-purple-500 focus:outline-none"
-                              />
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                                UPI Registered Business / Payee Name
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="e.g. Apex Electronics Showroom Pvt Ltd"
-                                value={settingsForm.upi_name}
-                                onChange={(e) => setSettingsForm({ ...settingsForm, upi_name: e.target.value })}
-                                className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
-                              />
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
-                                Payment Instructions Note for Customer
-                              </label>
-                              <textarea
-                                rows={2}
-                                placeholder="e.g. Scan QR, pay token & share UTR reference number on WhatsApp to hold the product immediately."
-                                value={settingsForm.advance_payment_note}
-                                onChange={(e) => setSettingsForm({ ...settingsForm, advance_payment_note: e.target.value })}
-                                className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
-                              />
-                            </div>
-
-                            <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/40 text-[11px] text-blue-800 dark:text-blue-300">
-                              💡 <strong>Pro-Tip for Instant 1-Click Payments:</strong> Upload your counter standee QR (PhonePe Business, Paytm Merchant, or BharatPe QR) or enter a registered business UPI ID. This allows customers to pay with 100% success without Paytm personal account warnings!
-                            </div>
-                          </div>
-
-                          {/* Right: Payment QR Code Image Upload */}
-                          <div className="lg:col-span-5 p-5 rounded-2xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 flex flex-col items-center text-center space-y-3">
-                            <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider">
-                              Store UPI QR Code Image
-                            </span>
-
-                            {settingsForm.payment_qr_image ? (
-                              <div className="relative group">
-                                <div className="w-36 h-36 rounded-2xl bg-white p-2 border-2 border-emerald-500/50 shadow-md flex items-center justify-center overflow-hidden">
+                          {/* Dual Mode Preview Tiles */}
+                          <div className="flex items-center gap-4">
+                            {/* Light Background Check */}
+                            <div className="space-y-1.5 text-center">
+                              <div className="w-24 h-24 rounded-2xl bg-white border-2 border-slate-200 shadow-md p-2 flex items-center justify-center overflow-hidden relative group">
+                                {settingsForm.logo_url ? (
                                   <img
-                                    src={settingsForm.payment_qr_image}
-                                    alt="Store Payment QR"
+                                    src={settingsForm.logo_url}
+                                    alt="Store Logo Light Preview"
                                     className="w-full h-full object-contain"
                                   />
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => setSettingsForm({ ...settingsForm, payment_qr_image: '' })}
-                                  className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center text-xs shadow-md hover:bg-red-700 cursor-pointer"
-                                  title="Remove QR code"
-                                >
-                                  ✕
-                                </button>
+                                ) : (
+                                  <div className="w-full h-full bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white font-black text-2xl">
+                                    {settingsForm.name ? settingsForm.name.charAt(0).toUpperCase() : 'S'}
+                                  </div>
+                                )}
                               </div>
-                            ) : (
-                              <div className="w-36 h-36 rounded-2xl bg-white dark:bg-zinc-800 border-2 border-dashed border-slate-300 dark:border-zinc-700 flex flex-col items-center justify-center text-slate-400 gap-1 p-3">
-                                <QrCode className="w-8 h-8 text-purple-500/60" />
-                                <span className="text-[10px] font-bold text-center">No Custom QR</span>
-                                <span className="text-[9px] text-slate-400 text-center leading-tight">
-                                  {settingsForm.upi_id ? 'Dynamic UPI QR will be auto-generated' : 'Upload your PhonePe/GPay QR'}
-                                </span>
-                              </div>
-                            )}
+                              <span className="text-[10px] font-bold text-slate-500">Light Mode</span>
+                            </div>
 
-                            <label className="w-full">
+                            {/* Dark Background Check */}
+                            <div className="space-y-1.5 text-center">
+                              <div className="w-24 h-24 rounded-2xl bg-[#09090B] border-2 border-zinc-800 shadow-md p-2 flex items-center justify-center overflow-hidden relative group">
+                                {settingsForm.logo_url ? (
+                                  <img
+                                    src={settingsForm.logo_url}
+                                    alt="Store Logo Dark Preview"
+                                    className="w-full h-full object-contain"
+                                  />
+                                ) : (
+                                  <div className="w-full h-full bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white font-black text-2xl">
+                                    {settingsForm.name ? settingsForm.name.charAt(0).toUpperCase() : 'S'}
+                                  </div>
+                                )}
+                              </div>
+                              <span className="text-[10px] font-bold text-slate-500">Dark Mode</span>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1 w-full">
+                            <p className="text-xs font-black text-slate-800 dark:text-zinc-200 truncate">
+                              {settingsForm.name || 'Store Name'}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              Square 1:1 format recommended for crisp customer presentation
+                            </p>
+                          </div>
+
+                          {settingsForm.logo_url && (
+                            <div className="flex items-center gap-2 pt-1 border-t border-slate-200 dark:border-zinc-800 w-full justify-center">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCropperModal({
+                                    isOpen: true,
+                                    imageSrc: settingsForm.logo_url,
+                                    type: 'logo',
+                                    targetIndex: null,
+                                    originalFile: null,
+                                    title: 'Crop & Reframe Store Logo',
+                                    aspectRatio: '1:1',
+                                    circularCrop: false,
+                                  });
+                                }}
+                                className="px-3 py-1.5 rounded-lg text-xs font-bold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 flex items-center gap-1.5 transition-colors cursor-pointer"
+                                title="Crop and reframe store logo"
+                              >
+                                <Crop className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </button>
+                              <span className="text-slate-300 dark:text-zinc-700">·</span>
+                              <button
+                                type="button"
+                                onClick={() => setSettingsForm({ ...settingsForm, logo_url: '' })}
+                                className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center gap-1.5 transition-colors cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Remove</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Right: Upload Dropzone & Direct URL Switcher */}
+                        <div className="lg:col-span-7 space-y-4">
+                          <div className="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 w-fit">
+                            <button
+                              type="button"
+                              onClick={() => setLogoInputMode('upload')}
+                              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${logoInputMode === 'upload'
+                                  ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-sm'
+                                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400'
+                                }`}
+                            >
+                              Upload File Directly
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setLogoInputMode('url')}
+                              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${logoInputMode === 'url'
+                                  ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-sm'
+                                  : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400'
+                                }`}
+                            >
+                              Provide Image Link URL
+                            </button>
+                          </div>
+
+                          {logoInputMode === 'upload' ? (
+                            <div className="relative border-2 border-dashed border-slate-300 dark:border-zinc-700 hover:border-blue-500 dark:hover:border-blue-500 rounded-3xl p-6 sm:p-8 text-center bg-slate-50/50 dark:bg-zinc-900/30 hover:bg-blue-50/20 dark:hover:bg-blue-950/10 transition-all cursor-pointer group">
                               <input
                                 type="file"
                                 accept="image/*"
-                                onChange={handlePaymentQrUpload}
-                                className="hidden"
-                                disabled={isUploadingPaymentQr}
+                                onChange={handleLogoUpload}
+                                disabled={isUploadingLogo}
+                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                               />
-                              <span className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-purple-600/20 transition-all">
-                                {isUploadingPaymentQr ? (
-                                  <>
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                    <span>Uploading QR...</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <UploadCloud className="w-3.5 h-3.5" />
-                                    <span>{settingsForm.payment_qr_image ? 'Change QR Image' : 'Upload Payment QR'}</span>
-                                  </>
-                                )}
+                              <div className="flex flex-col items-center justify-center space-y-2 pointer-events-none">
+                                <div className="w-12 h-12 rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center group-hover:scale-110 transition-transform shadow-sm">
+                                  {isUploadingLogo ? (
+                                    <Loader2 className="w-6 h-6 animate-spin" />
+                                  ) : (
+                                    <UploadCloud className="w-6 h-6" />
+                                  )}
+                                </div>
+                                <span className="text-sm font-bold text-slate-800 dark:text-zinc-200">
+                                  {isUploadingLogo ? 'Uploading logo to studio vault...' : 'Click or drop logo image here'}
+                                </span>
+                                <p className="text-xs text-slate-400 max-w-sm">
+                                  High-res PNG with transparent background recommended. SVG, JPG, WebP also supported up to 10MB.
+                                </p>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-2">
+                              <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
+                                Direct Web Image Link
+                              </label>
+                              <input
+                                type="url"
+                                placeholder="https://yourbrand.com/assets/logo.png"
+                                value={settingsForm.logo_url}
+                                onChange={(e) => setSettingsForm({ ...settingsForm, logo_url: e.target.value })}
+                                className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                              />
+                              <span className="text-[11px] text-slate-400 block">
+                                Paste an HTTPS link to your hosted brand logo image.
                               </span>
-                            </label>
-                            <p className="text-[10px] text-slate-500 dark:text-zinc-400 leading-tight">
-                              Upload your counter standee QR code or leave empty to auto-generate from UPI ID.
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* CARD 2: STORE NAMING & SHOWROOM NARRATIVE */}
+                    <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
+                      <div className="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-zinc-800">
+                        <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                          <Sparkles className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                            Store Narrative & Brand Identity
+                          </h3>
+                          <p className="text-xs text-slate-500 dark:text-zinc-400">
+                            Configure how your store introduces itself in headers, search results, and customer invites.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                            <span>Store / Showroom Name *</span>
+                            <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">Required</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Apex Flagship Audio & Tech"
+                            value={settingsForm.name}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            Brand Tagline / Showroom Motto
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Curated Audiophile Excellence & Guided In-Store Trials"
+                            value={settingsForm.tagline}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, tagline: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2 space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                            <span>Showroom Bio & Brand Narrative</span>
+                            <span className="text-[10px] text-slate-400">Appears in showroom header and footer</span>
+                          </label>
+                          <textarea
+                            rows={3}
+                            placeholder="Introduce your retail space, signature specialties, or private floor consultation experience..."
+                            value={settingsForm.description}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, description: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3.5 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium leading-relaxed focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* CARD 3: OPERATING ENGINE & AI PROCESSING */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Operating Status Engine */}
+                      <div className="p-6 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none flex flex-col justify-between gap-4">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className={`w-3 h-3 rounded-full ${settingsForm.is_open ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                              Physical Store Operating Status
+                            </h4>
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                            When open, customers inside your store can scan shelf QR codes and alert floor staff. When paused, inquiries are queued for next opening.
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setSettingsForm({ ...settingsForm, is_open: !settingsForm.is_open })}
+                          className={`w-full py-3 px-4 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${settingsForm.is_open
+                              ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/25'
+                              : 'bg-amber-600 hover:bg-amber-500 text-white shadow-lg shadow-amber-600/25'
+                            }`}
+                        >
+                          <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                          <span>{settingsForm.is_open ? 'Showroom Open to Public (Active)' : 'Showroom Operating Private (Paused)'}</span>
+                        </button>
+                      </div>
+
+                      {/* AI Background Removal Studio Engine */}
+                      <div className="p-6 rounded-3xl bg-gradient-to-br from-purple-500/10 via-indigo-500/10 to-blue-500/10 border border-purple-200/80 dark:border-purple-900/50 shadow-xl shadow-purple-500/5 flex flex-col justify-between gap-4">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-xl bg-purple-600 text-white flex items-center justify-center">
+                              <Sparkles className="w-3.5 h-3.5" />
+                            </div>
+                            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                              AI Instant Product Cutout Studio
+                            </h4>
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase tracking-wider bg-purple-600 text-white">
+                              AI
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                            Automatically isolate products from distracting showroom background photos taken on smartphones into clean, high-end catalog cutouts.
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={toggleAutoRemoveBg}
+                          className={`w-full py-3 px-4 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${settingsForm.auto_remove_bg
+                              ? 'bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/25 ring-2 ring-purple-400/40'
+                              : 'bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-700 border border-slate-200 dark:border-zinc-700'
+                            }`}
+                        >
+                          <span className={`w-2 h-2 rounded-full ${settingsForm.auto_remove_bg ? 'bg-white animate-pulse' : 'bg-slate-400'}`} />
+                          <span>{settingsForm.auto_remove_bg ? 'Auto AI Cutout: Enabled' : 'Auto AI Cutout: Disabled'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 3: FLOOR LOCATION & ROUTING */}
+                {settingsActiveTab === 'location' && (
+                  <div className="space-y-6 animate-fade-in">
+                    <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                            <MapPin className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                              Showroom Coordinates & Floor Micro-Routing
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-zinc-400">
+                              Guide customers straight to your showroom door and specific floor sections in commercial complexes.
+                            </p>
+                          </div>
+                        </div>
+                        <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 self-start sm:self-auto">
+                          In-Store Navigation
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div className="sm:col-span-2 space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                            <span>Showroom Street Address *</span>
+                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">Primary Location</span>
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Unit 402, Level 4, Silicon Galleria, 100 Feet Road"
+                            value={settingsForm.address}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, address: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            Floor / Mall Wing / Landmark Routing
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Ground Floor, Directly Opposite East Atrium Escalator"
+                            value={settingsForm.landmark}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, landmark: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                          <span className="text-[10px] text-slate-400">
+                            Crucial for shoppers navigating large shopping malls or tech parks.
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            City
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Bengaluru"
+                            value={settingsForm.city}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, city: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            State / Province
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Karnataka"
+                            value={settingsForm.state}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, state: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            Postal / PIN Code
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 560038"
+                            value={settingsForm.postal_code}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, postal_code: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-mono font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Showroom Navigation Card Preview */}
+                      <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/40 flex items-start gap-3">
+                        <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                          <MapPin className="w-4 h-4" />
+                        </div>
+                        <div className="space-y-0.5">
+                          <span className="text-xs font-extrabold text-emerald-950 dark:text-emerald-200">
+                            Customer View Preview:
+                          </span>
+                          <p className="text-xs text-emerald-800 dark:text-emerald-300">
+                            {settingsForm.address || 'Street Address'}, {settingsForm.landmark ? `(${settingsForm.landmark})` : ''} {settingsForm.city ? `· ${settingsForm.city}` : ''} {settingsForm.postal_code}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 4: GUEST DESK, WI-FI & PERKS */}
+                {settingsActiveTab === 'contact' && (
+                  <div className="space-y-6 animate-fade-in">
+                    {/* CARD 1: DIRECT CONCIERGE & DESK */}
+                    <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                            <Phone className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                              Customer Concierge & Support Desk
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-zinc-400">
+                              Establish immediate contact touchpoints for in-store shoppers and remote inquiries.
+                            </p>
+                          </div>
+                        </div>
+                        <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400 border border-purple-200 dark:border-purple-800 self-start sm:self-auto">
+                          Direct Channels
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            Showroom Desk Phone
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="+91 98765 43210"
+                            value={settingsForm.phone}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, phone: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                            <span>WhatsApp Business Desk</span>
+                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">1-Tap Connect</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="+91 98765 43210"
+                            value={settingsForm.whatsapp_number}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, whatsapp_number: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                          <span className="text-[10px] text-slate-400">
+                            Renders a dedicated floating WhatsApp button on customer digital showroom.
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            Store Support Email
+                          </label>
+                          <input
+                            type="email"
+                            placeholder="concierge@yourbrand.com"
+                            value={settingsForm.email}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, email: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            Verified Operating Hours
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Mon - Sat: 10:00 AM - 9:30 PM | Sun: 11:00 AM - 8:00 PM"
+                            value={settingsForm.opening_hours}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, opening_hours: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* CARD 2: VIP SHOPPER WI-FI & ANNOUNCEMENT AMENITIES */}
+                    <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
+                      <div className="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-zinc-800">
+                        <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                          <Wifi className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                            In-Store Wi-Fi Concierge & Shopper Ribbon
+                          </h3>
+                          <p className="text-xs text-slate-500 dark:text-zinc-400">
+                            Provide complimentary high-speed connectivity to guests browsing your physical catalog.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            Showroom Wi-Fi Network Name (SSID)
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Apex_VIP_Guest"
+                            value={settingsForm.wifi_ssid}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, wifi_ssid: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            Wi-Fi Security Key / Password
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Welcome2026 (Leave blank for open network)"
+                            value={settingsForm.wifi_password}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, wifi_password: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-mono font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2 space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                            <span>Live Customer Announcement Ribbon</span>
+                            <span className="text-[10px] text-amber-500 font-bold">Top Ticker Ribbon</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 🎉 Grand Festival: 10% instant bundle discount when you ask floor staff!"
+                            value={settingsForm.announcement}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, announcement: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2 space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                            Showroom Exchange & Warranty Commitment
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. 7 Days Hassle-Free In-Store Replacement on all electronics"
+                            value={settingsForm.exchange_policy}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, exchange_policy: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* CARD 3: SOCIAL MEDIA & BRAND PROFILES */}
+                    <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
+                      <div className="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-zinc-800">
+                        <div className="w-9 h-9 rounded-xl bg-pink-500/10 text-pink-600 dark:text-pink-400 flex items-center justify-center">
+                          <Globe className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                            Brand Social Ecosystem
+                          </h3>
+                          <p className="text-xs text-slate-500 dark:text-zinc-400">
+                            Connected channels displayed in your digital showroom footer for social trust.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
+                            <span className="w-5 h-5 rounded-lg bg-pink-500/10 text-pink-600 flex items-center justify-center text-xs">📸</span>
+                            <span>Instagram</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="@yourbrand"
+                            value={settingsForm.social_links.instagram}
+                            onChange={(e) =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                social_links: { ...settingsForm.social_links, instagram: e.target.value },
+                              })
+                            }
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-pink-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
+                            <span className="w-5 h-5 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center text-xs">📘</span>
+                            <span>Facebook</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="facebook.com/yourbrand"
+                            value={settingsForm.social_links.facebook}
+                            onChange={(e) =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                social_links: { ...settingsForm.social_links, facebook: e.target.value },
+                              })
+                            }
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
+                            <span className="w-5 h-5 rounded-lg bg-slate-500/10 text-slate-900 dark:text-white flex items-center justify-center text-xs font-bold">𝕏</span>
+                            <span>X (Twitter)</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="@yourbrand"
+                            value={settingsForm.social_links.twitter}
+                            onChange={(e) =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                social_links: { ...settingsForm.social_links, twitter: e.target.value },
+                              })
+                            }
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-slate-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
+                            <span className="w-5 h-5 rounded-lg bg-red-500/10 text-red-600 flex items-center justify-center text-xs">▶️</span>
+                            <span>YouTube</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="youtube.com/@yourbrand"
+                            value={settingsForm.social_links.youtube}
+                            onChange={(e) =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                social_links: { ...settingsForm.social_links, youtube: e.target.value },
+                              })
+                            }
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-red-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
+                            <Globe className="w-4 h-4 text-blue-500" />
+                            <span>Official Website</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="www.yourbrand.com"
+                            value={settingsForm.social_links.website}
+                            onChange={(e) =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                social_links: { ...settingsForm.social_links, website: e.target.value },
+                              })
+                            }
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center gap-2">
+                            <span className="w-5 h-5 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center text-xs">💼</span>
+                            <span>LinkedIn</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="linkedin.com/company/yourbrand"
+                            value={settingsForm.social_links.linkedin}
+                            onChange={(e) =>
+                              setSettingsForm({
+                                ...settingsForm,
+                                social_links: { ...settingsForm.social_links, linkedin: e.target.value },
+                              })
+                            }
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 4: WHATSAPP, ACTION BUTTONS & ADVANCE PAYMENT QR */}
+                {settingsActiveTab === 'actions' && (
+                  <div className="space-y-6 animate-fade-in">
+                    {/* CARD 1: PRIMARY ACTION BUTTON MODE & LABELS */}
+                    <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                            <MessageCircle className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                              Product Action Button & Customer Journey
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-zinc-400">
+                              Configure how shoppers interact with product items on their phones: In-Store floor assistance, direct WhatsApp order, or both.
+                            </p>
+                          </div>
+                        </div>
+                        <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 self-start sm:self-auto">
+                          Conversion & Sales
+                        </span>
+                      </div>
+
+                      {/* Mode Selection Cards */}
+                      <div className="space-y-2">
+                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                          Select Button Mode for Product Details Modal
+                        </label>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+                          {/* Mode 1: SHOW ME */}
+                          <div
+                            onClick={() => setSettingsForm({ ...settingsForm, action_button_mode: 'show_me' })}
+                            className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${settingsForm.action_button_mode === 'show_me'
+                                ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/20 shadow-md ring-2 ring-blue-500/20'
+                                : 'border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 bg-slate-50/50 dark:bg-zinc-900/40'
+                              }`}
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="w-7 h-7 rounded-lg bg-blue-500/15 text-blue-600 flex items-center justify-center font-bold text-xs">
+                                  🛎️
+                                </span>
+                                {settingsForm.action_button_mode === 'show_me' && (
+                                  <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">
+                                    ✓
+                                  </span>
+                                )}
+                              </div>
+                              <h4 className="font-extrabold text-xs text-slate-900 dark:text-white">
+                                In-Store "SHOW ME" Only
+                              </h4>
+                              <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+                                Default floor experience. Alerts on-duty sales staff via WebSocket to fetch the item directly to customer.
+                              </p>
+                            </div>
+                            <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-zinc-800 flex items-center gap-1.5 text-[10px] font-bold text-blue-600 dark:text-blue-400">
+                              <span>Best for Walk-In Showrooms</span>
+                            </div>
+                          </div>
+
+                          {/* Mode 2: WhatsApp Direct */}
+                          <div
+                            onClick={() => setSettingsForm({ ...settingsForm, action_button_mode: 'whatsapp' })}
+                            className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${settingsForm.action_button_mode === 'whatsapp'
+                                ? 'border-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-md ring-2 ring-emerald-500/20'
+                                : 'border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 bg-slate-50/50 dark:bg-zinc-900/40'
+                              }`}
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center font-bold text-xs">
+                                  💬
+                                </span>
+                                {settingsForm.action_button_mode === 'whatsapp' && (
+                                  <span className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px]">
+                                    ✓
+                                  </span>
+                                )}
+                              </div>
+                              <h4 className="font-extrabold text-xs text-slate-900 dark:text-white">
+                                Direct WhatsApp Button
+                              </h4>
+                              <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+                                Converts "SHOW ME" into a WhatsApp button. Customer sends item details or pays advance via UPI QR before messaging.
+                              </p>
+                            </div>
+                            <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-zinc-800 flex items-center gap-1.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                              <span>Best for Remote / WhatsApp Orders</span>
+                            </div>
+                          </div>
+
+                          {/* Mode 3: Both Buttons */}
+                          <div
+                            onClick={() => setSettingsForm({ ...settingsForm, action_button_mode: 'both' })}
+                            className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative flex flex-col justify-between ${settingsForm.action_button_mode === 'both'
+                                ? 'border-purple-600 bg-purple-50/50 dark:bg-purple-950/20 shadow-md ring-2 ring-purple-500/20'
+                                : 'border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 bg-slate-50/50 dark:bg-zinc-900/40'
+                              }`}
+                          >
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between">
+                                <span className="w-7 h-7 rounded-lg bg-purple-500/15 text-purple-600 flex items-center justify-center font-bold text-xs">
+                                  ⚡
+                                </span>
+                                {settingsForm.action_button_mode === 'both' && (
+                                  <span className="w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center text-[10px]">
+                                    ✓
+                                  </span>
+                                )}
+                              </div>
+                              <h4 className="font-extrabold text-xs text-slate-900 dark:text-white">
+                                Dual Action (Both Buttons)
+                              </h4>
+                              <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+                                Presents both "SHOW ME" and "WhatsApp" buttons side-by-side in the action footer for maximum flexibility.
+                              </p>
+                            </div>
+                            <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-zinc-800 flex items-center gap-1.5 text-[10px] font-bold text-purple-600 dark:text-purple-400">
+                              <span>Hybrid In-Store + WhatsApp</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Customizable Button Text & WhatsApp Destination */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-2">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                            <span>WhatsApp Button Label</span>
+                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">CTA Text</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. ORDER ON WHATSAPP"
+                            value={settingsForm.action_button_label}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, action_button_label: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                            <span>"SHOW ME" Button Label</span>
+                            <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">Floor CTA</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. SHOW ME"
+                            value={settingsForm.action_button_show_me_label}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, action_button_show_me_label: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-bold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                            <span>Store WhatsApp Number *</span>
+                            <span className="text-[10px] text-emerald-600 font-bold">With Country Code</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. +91 9876543210"
+                            value={settingsForm.whatsapp_number}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, whatsapp_number: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* CARD 2: ADVANCE PAYMENT & UPI QR CODE CONFIGURATION */}
+                    <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-zinc-800">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+                            <CreditCard className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                              Advance Payment & Store QR Code Settings
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-zinc-400">
+                              Prompt customers to pay a token amount via UPI/QR code to hold the product before forwarding order confirmation to WhatsApp.
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Advance Payment Toggle */}
+                        <button
+                          type="button"
+                          onClick={() => setSettingsForm({ ...settingsForm, enable_advance_payment: !settingsForm.enable_advance_payment })}
+                          className={`px-4 py-2 rounded-2xl font-extrabold text-xs flex items-center gap-2 transition-all cursor-pointer ${settingsForm.enable_advance_payment
+                              ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/25 ring-2 ring-purple-400/40'
+                              : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-200'
+                            }`}
+                        >
+                          <span className={`w-2 h-2 rounded-full ${settingsForm.enable_advance_payment ? 'bg-white animate-pulse' : 'bg-slate-400'}`} />
+                          <span>{settingsForm.enable_advance_payment ? 'Advance Payment: Active' : 'Advance Payment: Disabled'}</span>
+                        </button>
+                      </div>
+
+                      {settingsForm.enable_advance_payment ? (
+                        <div className="space-y-6 animate-fade-in">
+                          {/* Token Amount Configuration */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 p-5 rounded-2xl bg-purple-500/5 border border-purple-200/70 dark:border-purple-900/40">
+                            <div className="space-y-1.5">
+                              <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                                Advance Amount Calculation
+                              </label>
+                              <div className="flex items-center gap-3">
+                                <button
+                                  type="button"
+                                  onClick={() => setSettingsForm({ ...settingsForm, advance_amount_type: 'fixed' })}
+                                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${settingsForm.advance_amount_type === 'fixed'
+                                      ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
+                                      : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
+                                    }`}
+                                >
+                                  Fixed Token (₹)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setSettingsForm({ ...settingsForm, advance_amount_type: 'percentage' })}
+                                  className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-extrabold border transition-all cursor-pointer ${settingsForm.advance_amount_type === 'percentage'
+                                      ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
+                                      : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
+                                    }`}
+                                >
+                                  Percentage (%)
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                                <span>Advance Value {settingsForm.advance_amount_type === 'percentage' ? '(%)' : '(₹)'}</span>
+                                <span className="text-[10px] text-purple-600 dark:text-purple-400 font-bold">
+                                  {settingsForm.advance_amount_type === 'percentage' ? 'e.g. 15%' : 'e.g. ₹500'}
+                                </span>
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                placeholder={settingsForm.advance_amount_type === 'percentage' ? '15' : '500'}
+                                value={settingsForm.advance_amount_value}
+                                onChange={(e) => setSettingsForm({ ...settingsForm, advance_amount_value: e.target.value })}
+                                className="w-full bg-white dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-bold focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          {/* UPI Details & QR Image */}
+                          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                            {/* Left: UPI VPA and Merchant Name */}
+                            <div className="lg:col-span-7 space-y-4">
+                              <div className="space-y-1.5">
+                                <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                                  <span>Store UPI ID / VPA *</span>
+                                  <span className="text-[10px] text-slate-500">GPay / PhonePe / Paytm / BHIM</span>
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. yourstore@okhdfcbank or merchant@upi"
+                                  value={settingsForm.upi_id}
+                                  onChange={(e) => setSettingsForm({ ...settingsForm, upi_id: e.target.value })}
+                                  className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-mono font-bold focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                                  UPI Registered Business / Payee Name
+                                </label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. Apex Electronics Showroom Pvt Ltd"
+                                  value={settingsForm.upi_name}
+                                  onChange={(e) => setSettingsForm({ ...settingsForm, upi_name: e.target.value })}
+                                  className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+                                  Payment Instructions Note for Customer
+                                </label>
+                                <textarea
+                                  rows={2}
+                                  placeholder="e.g. Scan QR, pay token & share UTR reference number on WhatsApp to hold the product immediately."
+                                  value={settingsForm.advance_payment_note}
+                                  onChange={(e) => setSettingsForm({ ...settingsForm, advance_payment_note: e.target.value })}
+                                  className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-purple-500 focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/40 text-[11px] text-blue-800 dark:text-blue-300">
+                                💡 <strong>Pro-Tip for Instant 1-Click Payments:</strong> Upload your counter standee QR (PhonePe Business, Paytm Merchant, or BharatPe QR) or enter a registered business UPI ID. This allows customers to pay with 100% success without Paytm personal account warnings!
+                              </div>
+                            </div>
+
+                            {/* Right: Payment QR Code Image Upload */}
+                            <div className="lg:col-span-5 p-5 rounded-2xl bg-slate-50 dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 flex flex-col items-center text-center space-y-3">
+                              <span className="text-[10px] uppercase font-black text-slate-400 tracking-wider">
+                                Store UPI QR Code Image
+                              </span>
+
+                              {settingsForm.payment_qr_image ? (
+                                <div className="relative group">
+                                  <div className="w-36 h-36 rounded-2xl bg-white p-2 border-2 border-emerald-500/50 shadow-md flex items-center justify-center overflow-hidden">
+                                    <img
+                                      src={settingsForm.payment_qr_image}
+                                      alt="Store Payment QR"
+                                      className="w-full h-full object-contain"
+                                    />
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSettingsForm({ ...settingsForm, payment_qr_image: '' })}
+                                    className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center text-xs shadow-md hover:bg-red-700 cursor-pointer"
+                                    title="Remove QR code"
+                                  >
+                                    ✕
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="w-36 h-36 rounded-2xl bg-white dark:bg-zinc-800 border-2 border-dashed border-slate-300 dark:border-zinc-700 flex flex-col items-center justify-center text-slate-400 gap-1 p-3">
+                                  <QrCode className="w-8 h-8 text-purple-500/60" />
+                                  <span className="text-[10px] font-bold text-center">No Custom QR</span>
+                                  <span className="text-[9px] text-slate-400 text-center leading-tight">
+                                    {settingsForm.upi_id ? 'Dynamic UPI QR will be auto-generated' : 'Upload your PhonePe/GPay QR'}
+                                  </span>
+                                </div>
+                              )}
+
+                              <label className="w-full">
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={handlePaymentQrUpload}
+                                  className="hidden"
+                                  disabled={isUploadingPaymentQr}
+                                />
+                                <span className="w-full py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-purple-600/20 transition-all">
+                                  {isUploadingPaymentQr ? (
+                                    <>
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                      <span>Uploading QR...</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <UploadCloud className="w-3.5 h-3.5" />
+                                      <span>{settingsForm.payment_qr_image ? 'Change QR Image' : 'Upload Payment QR'}</span>
+                                    </>
+                                  )}
+                                </span>
+                              </label>
+                              <p className="text-[10px] text-slate-500 dark:text-zinc-400 leading-tight">
+                                Upload your counter standee QR code or leave empty to auto-generate from UPI ID.
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-5 rounded-2xl bg-slate-50 dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800 text-center space-y-1">
+                          <p className="text-xs font-bold text-slate-600 dark:text-zinc-400">
+                            Advance payment is currently turned off.
+                          </p>
+                          <p className="text-[11px] text-slate-400">
+                            When clicked, the WhatsApp button will open WhatsApp directly with prefilled item specifications without requesting advance payment.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* CARD 3: LIVE PREVIEW ACCORDION */}
+                    <div className="p-6 rounded-3xl bg-slate-900 text-white shadow-xl space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+                          <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-300">
+                            Live Customer Action Bar Preview
+                          </h4>
+                        </div>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 font-mono text-slate-300">
+                          Mode: {settingsForm.action_button_mode.toUpperCase()}
+                        </span>
+                      </div>
+
+                      <div className="p-4 rounded-2xl bg-black/60 border border-white/10 flex items-center gap-2.5">
+                        <div className="px-3.5 py-3 rounded-xl bg-white/10 text-white text-xs font-bold shrink-0 flex items-center gap-1.5 opacity-70">
+                          <Bookmark className="w-4 h-4 text-blue-400" />
+                          <span>Reserve</span>
+                        </div>
+
+                        {(settingsForm.action_button_mode === 'show_me' || settingsForm.action_button_mode === 'both') && (
+                          <div className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-blue-500/20 truncate">
+                            <HandHeart className="w-4 h-4 shrink-0" />
+                            <span className="truncate">{settingsForm.action_button_show_me_label || 'SHOW ME'}</span>
+                          </div>
+                        )}
+
+                        {(settingsForm.action_button_mode === 'whatsapp' || settingsForm.action_button_mode === 'both') && (
+                          <div className="flex-1 py-3 px-4 rounded-xl bg-[#25D366] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/20 truncate">
+                            <MessageCircle className="w-4 h-4 shrink-0 fill-white" />
+                            <span className="truncate">{settingsForm.action_button_label || 'ORDER ON WHATSAPP'}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 5: BILLING, INVOICE MEMOS & FRESH RESET */}
+                {settingsActiveTab === 'billing' && (
+                  <div className="space-y-6 animate-fade-in">
+                    {/* CARD 1: BILL PRINT MEMO & RECEIPT CUSTOMIZATION */}
+                    <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                            <Receipt className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
+                              Printed Bill Memo & Invoice Preferences
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-zinc-400">
+                              Custom business tagline, shop contact, and return/exchange policy printed on physical thermal estimates & WhatsApp bills.
+                            </p>
+                          </div>
+                        </div>
+                        <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800 self-start sm:self-auto">
+                          Invoice Header & Footer
+                        </span>
+                      </div>
+
+                      <div className="space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                            <span>Bill Header Tagline / Deal Description</span>
+                            <span className="text-[10px] text-slate-400">e.g. Deals In : All Types Of Clothing & Apparels</span>
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="e.g. Deals In : Premium Menswear & Accessories"
+                            value={settingsForm.bill_tagline}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, bill_tagline: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                          <p className="text-[10px] text-slate-400">
+                            Printed right underneath your shop's name on physical receipts and WhatsApp invoice copies.
+                          </p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
+                            <span>Bill Terms & Exchange / Return Policy Note</span>
+                            <span className="text-[10px] text-slate-400">Printed at the bottom of the bill</span>
+                          </label>
+                          <textarea
+                            rows={2}
+                            placeholder="e.g. No Return, Only Exchange Within 3 Days Onwards 2 pm"
+                            value={settingsForm.bill_terms}
+                            onChange={(e) => setSettingsForm({ ...settingsForm, bill_terms: e.target.value })}
+                            className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* CARD 2: RESET ALL BILLING DATA (DANGER ZONE / FRESH START) */}
+                    <div className="p-6 sm:p-8 rounded-3xl bg-rose-50/50 dark:bg-rose-950/20 border-2 border-rose-200 dark:border-rose-900/50 shadow-xl shadow-rose-500/5 space-y-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-rose-100 dark:border-rose-900/40">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-2xl bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-500/30">
+                            <AlertTriangle className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h3 className="font-extrabold text-base text-rose-950 dark:text-rose-200">
+                                Reset Billing & Fresh Start POS
+                              </h3>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white">
+                                DANGER ZONE
+                              </span>
+                            </div>
+                            <p className="text-xs text-rose-700/80 dark:text-rose-300/80 mt-0.5">
+                              Completely wipe all counter bills and transactions to restart fresh from Bill #1.
                             </p>
                           </div>
                         </div>
                       </div>
-                    ) : (
-                      <div className="p-5 rounded-2xl bg-slate-50 dark:bg-zinc-900/40 border border-slate-200 dark:border-zinc-800 text-center space-y-1">
-                        <p className="text-xs font-bold text-slate-600 dark:text-zinc-400">
-                          Advance payment is currently turned off.
+
+                      <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-rose-200/80 dark:border-rose-900/40 text-xs text-slate-700 dark:text-zinc-300 space-y-2">
+                        <p className="font-bold text-rose-900 dark:text-rose-300 flex items-center gap-1.5">
+                          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                          <span>What happens when you reset billing data:</span>
                         </p>
-                        <p className="text-[11px] text-slate-400">
-                          When clicked, the WhatsApp button will open WhatsApp directly with prefilled item specifications without requesting advance payment.
+                        <ul className="list-disc list-inside space-y-1 text-slate-600 dark:text-zinc-400 pl-1 text-[11px] leading-relaxed">
+                          <li>All past POS bills, sales invoices, and line-item records for <strong>{settingsForm.name || currentShop.name}</strong> will be permanently deleted.</li>
+                          <li>All Soundbox transaction logs and UPI reconciliation entries will be cleared.</li>
+                          <li>The bill serial number will automatically reset to <strong>0</strong>, so your very next bill will start fresh from <strong>Bill #1</strong> (<code className="bg-slate-100 dark:bg-zinc-800 px-1 py-0.5 rounded font-mono text-blue-600 dark:text-blue-400">BILL-S{currentShop.id}-0001</code>).</li>
+                          <li><strong className="text-emerald-700 dark:text-emerald-400">Safe:</strong> Your product catalog, inventory stock levels, employee logins, and online customer reservations are completely preserved and untouched.</li>
+                        </ul>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-2">
+                        <p className="text-xs font-semibold text-rose-800 dark:text-rose-300">
+                          Ready to clear demo bills or restart your store's billing counter?
                         </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* CARD 3: LIVE PREVIEW ACCORDION */}
-                  <div className="p-6 rounded-3xl bg-slate-900 text-white shadow-xl space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                        <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-300">
-                          Live Customer Action Bar Preview
-                        </h4>
-                      </div>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/10 font-mono text-slate-300">
-                        Mode: {settingsForm.action_button_mode.toUpperCase()}
-                      </span>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-black/60 border border-white/10 flex items-center gap-2.5">
-                      <div className="px-3.5 py-3 rounded-xl bg-white/10 text-white text-xs font-bold shrink-0 flex items-center gap-1.5 opacity-70">
-                        <Bookmark className="w-4 h-4 text-blue-400" />
-                        <span>Reserve</span>
-                      </div>
-
-                      {(settingsForm.action_button_mode === 'show_me' || settingsForm.action_button_mode === 'both') && (
-                        <div className="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-blue-500/20 truncate">
-                          <HandHeart className="w-4 h-4 shrink-0" />
-                          <span className="truncate">{settingsForm.action_button_show_me_label || 'SHOW ME'}</span>
-                        </div>
-                      )}
-
-                      {(settingsForm.action_button_mode === 'whatsapp' || settingsForm.action_button_mode === 'both') && (
-                        <div className="flex-1 py-3 px-4 rounded-xl bg-[#25D366] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/20 truncate">
-                          <MessageCircle className="w-4 h-4 shrink-0 fill-white" />
-                          <span className="truncate">{settingsForm.action_button_label || 'ORDER ON WHATSAPP'}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 5: BILLING, INVOICE MEMOS & FRESH RESET */}
-              {settingsActiveTab === 'billing' && (
-                <div className="space-y-6 animate-fade-in">
-                  {/* CARD 1: BILL PRINT MEMO & RECEIPT CUSTOMIZATION */}
-                  <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100 dark:border-zinc-800">
-                      <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
-                          <Receipt className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                            Printed Bill Memo & Invoice Preferences
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400">
-                            Custom business tagline, shop contact, and return/exchange policy printed on physical thermal estimates & WhatsApp bills.
-                          </p>
-                        </div>
-                      </div>
-                      <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 border border-blue-200 dark:border-blue-800 self-start sm:self-auto">
-                        Invoice Header & Footer
-                      </span>
-                    </div>
-
-                    <div className="space-y-4">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                          <span>Bill Header Tagline / Deal Description</span>
-                          <span className="text-[10px] text-slate-400">e.g. Deals In : All Types Of Clothing & Apparels</span>
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Deals In : Premium Menswear & Accessories"
-                          value={settingsForm.bill_tagline}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, bill_tagline: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                        <p className="text-[10px] text-slate-400">
-                          Printed right underneath your shop's name on physical receipts and WhatsApp invoice copies.
-                        </p>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-extrabold text-slate-800 dark:text-zinc-200 flex items-center justify-between">
-                          <span>Bill Terms & Exchange / Return Policy Note</span>
-                          <span className="text-[10px] text-slate-400">Printed at the bottom of the bill</span>
-                        </label>
-                        <textarea
-                          rows={2}
-                          placeholder="e.g. No Return, Only Exchange Within 3 Days Onwards 2 pm"
-                          value={settingsForm.bill_terms}
-                          onChange={(e) => setSettingsForm({ ...settingsForm, bill_terms: e.target.value })}
-                          className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-zinc-700 text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetBillingConfirmText('');
+                            setShowResetBillingModal(true);
+                          }}
+                          className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 hover:from-rose-500 hover:to-red-500 text-white font-extrabold text-xs sm:text-sm shadow-xl shadow-rose-600/30 border border-rose-400/40 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shrink-0"
+                        >
+                          <RefreshCw className="w-4 h-4" />
+                          <span>Reset All Billing Data</span>
+                        </button>
                       </div>
                     </div>
                   </div>
+                )}
 
-                  {/* CARD 2: RESET ALL BILLING DATA (DANGER ZONE / FRESH START) */}
-                  <div className="p-6 sm:p-8 rounded-3xl bg-rose-50/50 dark:bg-rose-950/20 border-2 border-rose-200 dark:border-rose-900/50 shadow-xl shadow-rose-500/5 space-y-6">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-rose-100 dark:border-rose-900/40">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-rose-500 text-white flex items-center justify-center shadow-lg shadow-rose-500/30">
-                          <AlertTriangle className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="font-extrabold text-base text-rose-950 dark:text-rose-200">
-                              Reset Billing & Fresh Start POS
-                            </h3>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-rose-600 text-white">
-                              DANGER ZONE
-                            </span>
-                          </div>
-                          <p className="text-xs text-rose-700/80 dark:text-rose-300/80 mt-0.5">
-                            Completely wipe all counter bills and transactions to restart fresh from Bill #1.
-                          </p>
-                        </div>
-                      </div>
+                {/* FLOATING MASTER SAVE DOCK */}
+                <div className="sticky bottom-4 z-20 p-4 rounded-3xl bg-slate-900/90 dark:bg-black/90 backdrop-blur-xl border border-white/10 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-white">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-2xl bg-blue-600/20 text-blue-400 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="w-5 h-5 text-blue-400" />
                     </div>
-
-                    <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-rose-200/80 dark:border-rose-900/40 text-xs text-slate-700 dark:text-zinc-300 space-y-2">
-                      <p className="font-bold text-rose-900 dark:text-rose-300 flex items-center gap-1.5">
-                        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                        <span>What happens when you reset billing data:</span>
+                    <div>
+                      <h5 className="font-extrabold text-xs text-white">
+                        Changes Ready to Publish
+                      </h5>
+                      <p className="text-[11px] text-slate-400">
+                        Instantly synced across customer portal, mobile staff apps, and print QR codes.
                       </p>
-                      <ul className="list-disc list-inside space-y-1 text-slate-600 dark:text-zinc-400 pl-1 text-[11px] leading-relaxed">
-                        <li>All past POS bills, sales invoices, and line-item records for <strong>{settingsForm.name || currentShop.name}</strong> will be permanently deleted.</li>
-                        <li>All Soundbox transaction logs and UPI reconciliation entries will be cleared.</li>
-                        <li>The bill serial number will automatically reset to <strong>0</strong>, so your very next bill will start fresh from <strong>Bill #1</strong> (<code className="bg-slate-100 dark:bg-zinc-800 px-1 py-0.5 rounded font-mono text-blue-600 dark:text-blue-400">BILL-S{currentShop.id}-0001</code>).</li>
-                        <li><strong className="text-emerald-700 dark:text-emerald-400">Safe:</strong> Your product catalog, inventory stock levels, employee logins, and online customer reservations are completely preserved and untouched.</li>
-                      </ul>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 pt-2">
-                      <p className="text-xs font-semibold text-rose-800 dark:text-rose-300">
-                        Ready to clear demo bills or restart your store's billing counter?
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setResetBillingConfirmText('');
-                          setShowResetBillingModal(true);
-                        }}
-                        className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 hover:from-rose-500 hover:to-red-500 text-white font-extrabold text-xs sm:text-sm shadow-xl shadow-rose-600/30 border border-rose-400/40 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shrink-0"
-                      >
-                        <RefreshCw className="w-4 h-4" />
-                        <span>Reset All Billing Data</span>
-                      </button>
                     </div>
                   </div>
-                </div>
-              )}
 
-              {/* FLOATING MASTER SAVE DOCK */}
-              <div className="sticky bottom-4 z-20 p-4 rounded-3xl bg-slate-900/90 dark:bg-black/90 backdrop-blur-xl border border-white/10 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-white">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-2xl bg-blue-600/20 text-blue-400 flex items-center justify-center shrink-0">
-                    <ShieldCheck className="w-5 h-5 text-blue-400" />
-                  </div>
-                  <div>
-                    <h5 className="font-extrabold text-xs text-white">
-                      Changes Ready to Publish
-                    </h5>
-                    <p className="text-[11px] text-slate-400">
-                      Instantly synced across customer portal, mobile staff apps, and print QR codes.
-                    </p>
+                  <div className="flex items-center gap-3 w-full sm:w-auto">
+                    <button
+                      type="submit"
+                      disabled={isSavingSettings}
+                      className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white rounded-2xl text-xs sm:text-sm font-black shadow-xl shadow-blue-600/30 border border-blue-400/30 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+                    >
+                      {isSavingSettings ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Save className="w-4 h-4" />
+                      )}
+                      <span>{isSavingSettings ? 'Publishing Studio Changes...' : 'Save & Publish All Settings'}</span>
+                    </button>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                  <button
-                    type="submit"
-                    disabled={isSavingSettings}
-                    className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white rounded-2xl text-xs sm:text-sm font-black shadow-xl shadow-blue-600/30 border border-blue-400/30 flex items-center justify-center gap-2.5 transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
-                  >
-                    {isSavingSettings ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Save className="w-4 h-4" />
-                    )}
-                    <span>{isSavingSettings ? 'Publishing Studio Changes...' : 'Save & Publish All Settings'}</span>
-                  </button>
-                </div>
-              </div>
-            </form>
+              </form>
+            )}
           </div>
         )}
       </main>
@@ -5479,11 +5486,10 @@ export default function AdminDashboard() {
                             key={ic}
                             type="button"
                             onClick={() => setNewCategoryIcon(ic)}
-                            className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors shrink-0 ${
-                              newCategoryIcon === ic
+                            className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors shrink-0 ${newCategoryIcon === ic
                                 ? 'bg-blue-600 text-white border-blue-600'
                                 : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border-slate-200 dark:border-zinc-700 hover:border-slate-300'
-                            }`}
+                              }`}
                           >
                             {ic}
                           </button>
@@ -5621,11 +5627,10 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => setImageUploadMode('upload')}
-                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                        imageUploadMode === 'upload'
+                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${imageUploadMode === 'upload'
                           ? 'bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-sm'
                           : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
+                        }`}
                     >
                       <ImagePlus className="w-3.5 h-3.5" />
                       <span>Upload & Camera</span>
@@ -5633,11 +5638,10 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => setImageUploadMode('url')}
-                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
-                        imageUploadMode === 'url'
+                      className={`px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${imageUploadMode === 'url'
                           ? 'bg-white dark:bg-zinc-900 text-blue-600 dark:text-blue-400 shadow-sm'
                           : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
+                        }`}
                     >
                       <Globe className="w-3.5 h-3.5" />
                       <span>Add by URL</span>
@@ -5766,11 +5770,10 @@ export default function AdminDashboard() {
                         <button
                           type="button"
                           onClick={toggleAutoRemoveBg}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer ${
-                            settingsForm.auto_remove_bg
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer ${settingsForm.auto_remove_bg
                               ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-300 dark:border-purple-800'
                               : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400 border border-slate-200 dark:border-zinc-700'
-                          }`}
+                            }`}
                           title="Toggle auto background removal for camera & uploads"
                         >
                           <Sparkles className="w-2.5 h-2.5 text-purple-500" />
@@ -5786,11 +5789,10 @@ export default function AdminDashboard() {
                         return (
                           <div
                             key={idx}
-                            className={`relative group aspect-square rounded-xl overflow-hidden border-2 transition-all ${
-                              isCover
+                            className={`relative group aspect-square rounded-xl overflow-hidden border-2 transition-all ${isCover
                                 ? 'border-blue-600 ring-2 ring-blue-500/20 shadow-sm'
                                 : 'border-slate-200 dark:border-zinc-700 hover:border-slate-400'
-                            }`}
+                              }`}
                           >
                             <img
                               src={imgUrl}
@@ -5910,11 +5912,10 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => handleGenerateAutoDescription('bullets')}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer border ${
-                        autoDescStyle === 'bullets'
+                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer border ${autoDescStyle === 'bullets'
                           ? 'bg-slate-200 dark:bg-zinc-700 text-slate-900 dark:text-white border-slate-300 dark:border-zinc-600'
                           : 'bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-400 border-transparent'
-                      }`}
+                        }`}
                       title="Generate as structured bullet points"
                     >
                       Bullets
@@ -5922,11 +5923,10 @@ export default function AdminDashboard() {
                     <button
                       type="button"
                       onClick={() => handleGenerateAutoDescription('concise')}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer border ${
-                        autoDescStyle === 'concise'
+                      className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition-colors cursor-pointer border ${autoDescStyle === 'concise'
                           ? 'bg-slate-200 dark:bg-zinc-700 text-slate-900 dark:text-white border-slate-300 dark:border-zinc-600'
                           : 'bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-400 border-transparent'
-                      }`}
+                        }`}
                       title="Generate 1-line crisp overview"
                     >
                       Crisp
@@ -6008,11 +6008,10 @@ export default function AdminDashboard() {
                 <button
                   type="button"
                   onClick={toggleAutoRemoveBg}
-                  className={`text-[10px] font-bold px-2 py-1 rounded-full border transition-all cursor-pointer flex items-center gap-1 ${
-                    settingsForm.auto_remove_bg
+                  className={`text-[10px] font-bold px-2 py-1 rounded-full border transition-all cursor-pointer flex items-center gap-1 ${settingsForm.auto_remove_bg
                       ? 'bg-purple-600 border-purple-400 text-white shadow-sm'
                       : 'bg-zinc-800 border-zinc-700 text-zinc-400 hover:text-white'
-                  }`}
+                    }`}
                   title="Toggle Auto Background Removal on camera snaps"
                 >
                   <Sparkles className="w-2.5 h-2.5" />
@@ -6036,7 +6035,7 @@ export default function AdminDashboard() {
                   liveVideoRef.current = el;
                   if (el && cameraStreamRef.current && el.srcObject !== cameraStreamRef.current) {
                     el.srcObject = cameraStreamRef.current;
-                    el.play().catch(() => {});
+                    el.play().catch(() => { });
                   }
                 }}
                 autoPlay
@@ -6190,11 +6189,10 @@ export default function AdminDashboard() {
                     key={ic}
                     type="button"
                     onClick={() => setCatMgrForm({ ...catMgrForm, icon: ic })}
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors shrink-0 cursor-pointer ${
-                      catMgrForm.icon === ic
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-colors shrink-0 cursor-pointer ${catMgrForm.icon === ic
                         ? 'bg-blue-600 text-white border-blue-600'
                         : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-400 border-slate-200 dark:border-zinc-700 hover:border-slate-300'
-                    }`}
+                      }`}
                   >
                     {ic}
                   </button>
@@ -6247,13 +6245,12 @@ export default function AdminDashboard() {
                         onTouchStart={(e) => handleCategoryTouchStart(e, idx)}
                         onTouchMove={handleCategoryTouchMove}
                         onTouchEnd={handleCategoryTouchEnd}
-                        className={`flex items-center justify-between p-3 rounded-2xl border transition-all select-none cursor-grab active:cursor-grabbing ${
-                          isDragging
+                        className={`flex items-center justify-between p-3 rounded-2xl border transition-all select-none cursor-grab active:cursor-grabbing ${isDragging
                             ? 'opacity-40 scale-[0.98] border-blue-500 bg-blue-50/50 dark:bg-blue-950/40 shadow-inner'
                             : isOver
-                            ? 'border-blue-500 ring-2 ring-blue-500/30 bg-blue-50/70 dark:bg-blue-950/50 scale-[1.01]'
-                            : 'bg-slate-50 dark:bg-zinc-900/80 border-slate-200/80 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
-                        }`}
+                              ? 'border-blue-500 ring-2 ring-blue-500/30 bg-blue-50/70 dark:bg-blue-950/50 scale-[1.01]'
+                              : 'bg-slate-50 dark:bg-zinc-900/80 border-slate-200/80 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
+                          }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           {/* Grip Handle icon indicating hold & drag */}
@@ -6266,11 +6263,10 @@ export default function AdminDashboard() {
 
                           {/* Position Badge: #1, #2, etc. */}
                           <span
-                            className={`w-6 h-6 rounded-lg text-[10px] font-extrabold flex items-center justify-center shrink-0 ${
-                              idx === 0
+                            className={`w-6 h-6 rounded-lg text-[10px] font-extrabold flex items-center justify-center shrink-0 ${idx === 0
                                 ? 'bg-blue-600 text-white shadow-xs'
                                 : 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
-                            }`}
+                              }`}
                             title={idx === 0 ? 'Top priority in showroom' : `Position #${idx + 1}`}
                           >
                             #{idx + 1}
@@ -6717,7 +6713,7 @@ export default function AdminDashboard() {
                   <input
                     type="email"
                     required
-                    placeholder="alex@shopflow.io"
+                    placeholder="alex@ShopsFlow.io"
                     value={empForm.email}
                     onChange={(e) => setEmpForm({ ...empForm, email: e.target.value })}
                     className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none"

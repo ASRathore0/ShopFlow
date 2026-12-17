@@ -13,7 +13,7 @@ Route::get('/{any?}', function () {
         ]);
     }
     return response()->json([
-        'system' => 'ShopFlow API Backend',
+        'system' => 'ShopsFlow API Backend',
         'status' => 'online',
         'version' => '1.0.0',
         'note' => 'API is running. Build frontend into public/ to serve the SPA.'

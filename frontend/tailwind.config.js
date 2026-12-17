@@ -8,7 +8,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        shopflow: {
+        ShopsFlow: {
           bg: '#0B0B0C',
           surface: '#111113',
           card: '#18181B',

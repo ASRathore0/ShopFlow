@@ -4,8 +4,8 @@ const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
   const [theme, setTheme] = useState(() => {
-    const explicit = localStorage.getItem('shopflow_theme_explicit');
-    const saved = localStorage.getItem('shopflow_theme');
+    const explicit = localStorage.getItem('ShopsFlow_theme_explicit');
+    const saved = localStorage.getItem('ShopsFlow_theme');
     if (explicit === 'true' && (saved === 'dark' || saved === 'light')) {
       return saved;
     }
@@ -22,13 +22,13 @@ export const ThemeProvider = ({ children }) => {
       root.classList.remove('dark');
       root.classList.add('light');
     }
-    localStorage.setItem('shopflow_theme', theme);
+    localStorage.setItem('ShopsFlow_theme', theme);
   }, [theme]);
 
   const toggleTheme = () => {
     setTheme((prev) => {
       const next = prev === 'dark' ? 'light' : 'dark';
-      localStorage.setItem('shopflow_theme_explicit', 'true');
+      localStorage.setItem('ShopsFlow_theme_explicit', 'true');
       return next;
     });
   };

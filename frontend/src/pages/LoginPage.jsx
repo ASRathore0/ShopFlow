@@ -80,7 +80,7 @@ export default function LoginPage() {
     //   id: 'super_admin',
     //   roleName: 'Super Admin',
     //   name: 'Platform Owner',
-    //   email: 'admin@shopflow.com',
+    //   email: 'admin@ShopsFlow.com',
     //   password: 'password',
     //   destination: '/super-admin',
     //   badge: 'Multi-Tenant SaaS',
@@ -121,7 +121,7 @@ export default function LoginPage() {
             <Store className="w-5 h-5" />
           </div>
           <div className="flex items-center gap-1.5">
-            <span>ShopFlow</span>
+            <span>ShopsFlow</span>
             <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
               Retail OS
             </span>
@@ -154,7 +154,7 @@ export default function LoginPage() {
       {/* Main Container - Responsive 2-Column Split on Desktop, Single Clean Column on Mobile */}
       <main className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8 flex-1 flex items-center justify-center">
         <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          
+
           {/* Left Hero Visual Column (Visible on Desktop & Tablet) */}
           <div className="hidden lg:flex lg:col-span-6 flex-col justify-center space-y-8 pr-4">
             <div className="space-y-4">
@@ -216,7 +216,7 @@ export default function LoginPage() {
           {/* Right Column: Authentication Card (Mobile-first, responsive) */}
           <div className="w-full lg:col-span-6 flex flex-col items-center">
             <div className="w-full max-w-md sm:max-w-lg space-y-5">
-              
+
               {/* Card Header for Mobile View */}
               <div className="text-center lg:text-left space-y-1.5">
                 <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -246,11 +246,10 @@ export default function LoginPage() {
                         type="button"
                         onClick={() => handleSelectPreset(preset)}
                         onDoubleClick={() => handleQuickLoginPreset(preset)}
-                        className={`p-2.5 sm:p-3 rounded-2xl text-left border transition-all text-xs flex flex-col justify-between gap-1 group active:scale-97 ${
-                          isSelected
+                        className={`p-2.5 sm:p-3 rounded-2xl text-left border transition-all text-xs flex flex-col justify-between gap-1 group active:scale-97 ${isSelected
                             ? `bg-slate-50 dark:bg-zinc-900/90 ${preset.activeRing} shadow-md`
                             : 'bg-slate-50/70 dark:bg-zinc-900/40 border-slate-200/80 dark:border-zinc-800/80 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-slate-100/80 dark:hover:bg-zinc-800/50'
-                        }`}
+                          }`}
                         title={`Tap to fill ${preset.roleName} credentials`}
                       >
                         <div className="flex items-center justify-between w-full">
@@ -389,7 +388,7 @@ export default function LoginPage() {
       {/* Footer Branding Bar */}
       <footer className="w-full px-4 sm:px-8 py-4 sm:py-5 text-center text-xs text-slate-500 dark:text-zinc-500 shrink-0 border-t border-slate-200/60 dark:border-zinc-800/60">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>ShopFlow Retail OS • Enterprise Physical Retail Management</span>
+          <span>ShopsFlow Retail OS • Enterprise Physical Retail Management</span>
           <div className="flex items-center gap-4 text-[11px]">
             <Link to="/shop/abc-electronics" className="text-blue-600 dark:text-blue-400 hover:underline">
               Customer Mobile View Demo

@@ -1,4 +1,4 @@
-name: Deploy ShopFlow to Hostinger
+name: Deploy ShopsFlow to Hostinger
 
 on:
   push:

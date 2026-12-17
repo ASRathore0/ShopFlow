@@ -1,4 +1,4 @@
-name: Deploy ShopFlow to Hostinger (FTP/FTPS Fallback)
+name: Deploy ShopsFlow to Hostinger (FTP/FTPS Fallback)
 
 # Use this workflow if your Hostinger plan does not have SSH enabled.
 # To activate, rename this file to deploy-ftp.yml

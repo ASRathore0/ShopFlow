@@ -9,12 +9,21 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import OnboardShopModal from '../components/OnboardShopModal';
 import { useAuth } from '../context/AuthContext';
+import {
+  DEFAULT_PLANS,
+  BILLING_CYCLES,
+  TRIAL_DAYS,
+  getPlanCyclePrice,
+  getCycleMeta,
+  formatInr,
+} from '../utils/subscriptionPlans';
 
 export default function LandingPage() {
   const { user, isAuthenticated, isInitialized, quickLoginAs } = useAuth();
   const navigate = useNavigate();
   const [showOnboardModal, setShowOnboardModal] = useState(false);
   const [onboardPlan, setOnboardPlan] = useState('growth');
+  const [selectedCycle, setSelectedCycle] = useState('3_months');
 
   // If already logged in (shop owner, staff, or super admin), do not show marketing site!
   // Redirect immediately to their store portal
@@ -56,59 +65,7 @@ export default function LandingPage() {
     { name: 'Eyewear & Optical', icon: '👓', desc: 'Frame & drawer code' },
   ];
 
-  const pricingPlans = [
-    {
-      name: 'Starter',
-      price: '399',
-      period: '/month',
-      desc: 'Ideal for single-location retail shops and local electronics boutiques.',
-      features: [
-        'Up to 2 staff members',
-        'Store entrance QR generator',
-        'Customer digital catalog',
-        'Physical shelf breadcrumbs',
-        'Standard queue tracking',
-        'Email & chat support',
-      ],
-      cta: 'Start with Starter',
-      highlighted: false,
-    },
-    {
-      name: 'Growth',
-      price: '799',
-      period: '/month',
-      badge: 'MOST POPULAR',
-      desc: 'For busy multistoried shops needing automatic staff dispatch and store maps.',
-      features: [
-        'Up to 5 staff members',
-        'Interactive 2D store layout map',
-        'Auto request dispatching',
-        'Barcode & SKU hardware scanning',
-        'Real-time queue duration analytics',
-        'Lost customer demand reporting',
-        'Priority 24/7 staff dispatch support',
-      ],
-      cta: '45-Days Free Trial',
-      highlighted: true,
-    },
-    {
-      name: 'Business',
-      price: '1599',
-      period: '/month',
-      desc: 'For high-volume department stores with multiple departments and floors.',
-      features: [
-        'Up to 15 staff members',
-        'AI Integrated Shopping Assistant',
-        'Personalized Chatbot for Shop & Products',
-        'Automated inventory replenishment',
-        'Restock & damage audit trails',
-        'POS & ERP integration webhooks',
-        'Dedicated onboarding manager',
-      ],
-      cta: 'Contact Sales',
-      highlighted: false,
-    },
-  ];
+  const pricingPlans = DEFAULT_PLANS;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#0B0B0C] text-slate-800 dark:text-zinc-100 font-sans selection:bg-blue-600 selection:text-white transition-colors duration-200 overflow-x-hidden w-full">
@@ -334,7 +291,7 @@ export default function LandingPage() {
 
           {/* Solution Highlight banner */}
           <div className="mt-10 sm:mt-12 p-6 rounded-3xl bg-gradient-to-r from-blue-50 via-indigo-50 to-blue-50 dark:from-blue-900/30 dark:via-indigo-900/20 dark:to-blue-900/30 border border-blue-200 dark:border-blue-500/30 text-center max-w-4xl mx-auto space-y-2 shadow-sm">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">ShopFlow connects your customers, staff, and inventory.</h3>
+            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">ShopsFlow connects your customers, staff, and inventory.</h3>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 max-w-xl mx-auto">
               Transform your physical shop floor into an interactive, fast-response retail experience where no customer is left waiting.
             </p>
@@ -350,7 +307,7 @@ export default function LandingPage() {
               Frictionless 4-Step Flow
             </span>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white">
-              How ShopFlow Works
+              How ShopsFlow Works
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400">
               Designed for zero setup on the customer's phone and instant micro-location dispatch for employees.
@@ -533,71 +490,120 @@ export default function LandingPage() {
       {/* Pricing Section */}
       <section id="pricing" className="py-16 sm:py-20 bg-slate-100/70 dark:bg-[#111113]/40 border-t border-slate-200 dark:border-zinc-800 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto space-y-3 mb-12 sm:mb-16">
+          <div className="text-center max-w-2xl mx-auto space-y-3 mb-8 sm:mb-10">
             <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 bg-blue-500/10 px-3 py-1 rounded-full border border-blue-500/20">
-              Simple Transparent SaaS Pricing
+              {TRIAL_DAYS}-Day Free Trial · 3 / 6 / 12 Month Billing
             </span>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white">
               Plans Built for Every Retail Size
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400">
-              No long contracts. Switch plans as your customer footfall grows.
+              Start free for {TRIAL_DAYS} days. Choose 3 Months, 6 Months, or 1 Year at checkout with built-in multi-month savings.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-            {pricingPlans.map((plan, idx) => (
-              <div
-                key={idx}
-                className={`rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all relative ${plan.highlighted
-                    ? 'bg-white dark:bg-[#18181B] border-2 border-blue-600 dark:border-blue-500 shadow-2xl shadow-blue-500/15'
-                    : 'bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-800 shadow-sm'
-                  }`}
-              >
-                {plan.badge && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[10px] font-extrabold px-3 py-0.5 rounded-full bg-blue-600 text-white shadow-md">
-                    {plan.badge}
-                  </span>
-                )}
-
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">{plan.name}</h3>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 min-h-[32px]">{plan.desc}</p>
-                  </div>
-
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">{plan.price}</span>
-                    <span className="text-xs text-slate-500 dark:text-zinc-400">{plan.period}</span>
-                  </div>
-
-                  <div className="pt-4 border-t border-slate-200 dark:border-zinc-800/80 space-y-2.5">
-                    {plan.features.map((f, i) => (
-                      <div key={i} className="flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-300">
-                        <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                        <span>{f}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="pt-8">
+          {/* Mandatory 3M / 6M / 1Y Billing Cycle Toggle */}
+          <div className="flex justify-center mb-10">
+            <div className="inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-800 shadow-sm">
+              {BILLING_CYCLES.map((cycle) => {
+                const active = selectedCycle === cycle.id;
+                return (
                   <button
+                    key={cycle.id}
                     type="button"
-                    onClick={() => {
-                      const planKey = plan.name.toLowerCase();
-                      handleOnboardClick(planKey === 'business' ? 'enterprise' : planKey);
-                    }}
-                    className={`w-full py-3 rounded-2xl text-xs font-bold transition-all ${plan.highlighted
-                        ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/30'
-                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-900 dark:text-white border border-slate-200 dark:border-zinc-700'
+                    onClick={() => setSelectedCycle(cycle.id)}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${active
+                        ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                        : 'text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800'
                       }`}
                   >
-                    {plan.cta}
+                    <span>{cycle.label}</span>
+                    {cycle.id === '1_year' && (
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-extrabold ${active ? 'bg-white/20 text-white' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        }`}>
+                        Best Value
+                      </span>
+                    )}
                   </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+            {pricingPlans.map((plan, idx) => {
+              const cycleTotal = getPlanCyclePrice(plan, selectedCycle);
+              const cycleMeta = getCycleMeta(selectedCycle);
+              const effectiveMonthly = Math.round(cycleTotal / cycleMeta.months);
+
+              return (
+                <div
+                  key={idx}
+                  className={`rounded-3xl p-6 sm:p-7 flex flex-col justify-between transition-all relative ${plan.highlighted
+                    ? 'bg-white dark:bg-[#18181B] border-2 border-blue-600 dark:border-blue-500 shadow-2xl shadow-blue-500/15'
+                    : 'bg-white dark:bg-[#18181B] border border-slate-200 dark:border-zinc-800 shadow-sm'
+                    }`}
+                >
+                  {plan.badge && (
+                    <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[10px] font-extrabold px-3 py-0.5 rounded-full bg-blue-600 text-white shadow-md">
+                      {plan.badge}
+                    </span>
+                  )}
+
+                  <div className="space-y-4">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="text-lg font-bold text-slate-900 dark:text-white">{plan.name}</h3>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          {TRIAL_DAYS}d Free Trial
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 min-h-[32px]">{plan.desc}</p>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
+                          {formatInr(cycleTotal)}
+                        </span>
+                        <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
+                          / {cycleMeta.label}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-zinc-400 flex items-center gap-2">
+                        <span>Base rate {formatInr(plan.monthlyPrice)}/mo</span>
+                        <span>•</span>
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                          {formatInr(effectiveMonthly)}/mo effective
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t border-slate-200 dark:border-zinc-800/80 space-y-2.5">
+                      {plan.features.map((f, i) => (
+                        <div key={i} className="flex items-center gap-2 text-xs text-slate-700 dark:text-zinc-300">
+                          <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                          <span>{f}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-8">
+                    <button
+                      type="button"
+                      onClick={() => handleOnboardClick(plan.slug)}
+                      className={`w-full py-3 rounded-2xl text-xs font-bold transition-all cursor-pointer ${plan.highlighted
+                        ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/30'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-900 dark:text-white border border-slate-200 dark:border-zinc-700'
+                        }`}
+                    >
+                      {plan.cta}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </section>
@@ -636,6 +642,7 @@ export default function LandingPage() {
         isOpen={showOnboardModal}
         onClose={() => setShowOnboardModal(false)}
         initialPlan={onboardPlan}
+        initialCycle={selectedCycle}
       />
     </div>
   );

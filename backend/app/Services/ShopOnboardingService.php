@@ -11,6 +11,7 @@ use App\Models\LocationFloor;
 use App\Models\LocationRack;
 use App\Models\LocationSection;
 use App\Models\LocationShelf;
+use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Product;
 use App\Models\ProductImage;
@@ -44,20 +45,52 @@ class ShopOnboardingService
                 $plan = Plan::create([
                     'name' => 'Growth',
                     'slug' => 'growth',
-                    'price' => 129.00,
-                    'billing_period' => 'monthly',
-                    'max_employees' => 15,
-                    'max_products' => 500,
+                    'price' => 799.00,
+                    'price_3_months' => 2199.00,
+                    'price_6_months' => 4199.00,
+                    'price_1_year' => 7999.00,
+                    'trial_days' => 35,
+                    'billing_period' => '3_months',
+                    'max_employees' => 8,
+                    'max_products' => 2500,
                     'is_active' => true,
                 ]);
             }
 
-            $subscription = Subscription::create([
-                'plan_id' => $plan->id,
-                'status' => 'active',
-                'starts_at' => now(),
-                'ends_at' => now()->addYear(),
-            ]);
+            $checkoutMode = $data['checkout_mode'] ?? 'trial'; // 'trial' | 'pay_now'
+            $billingCycle = $data['billing_cycle'] ?? '3_months';
+            if (!in_array($billingCycle, Plan::VALID_CYCLES, true)) {
+                $billingCycle = '3_months';
+            }
+
+            $trialDays = (int) ($plan->trial_days ?: Plan::DEFAULT_TRIAL_DAYS);
+            $isPayNow = ($checkoutMode === 'pay_now');
+            $isPayUCheckout = $isPayNow && (($data['payment_gateway'] ?? '') === 'payu');
+
+            if ($isPayNow && !$isPayUCheckout) {
+                $months = Plan::getCycleMonths($billingCycle);
+                $amountPaid = $plan->getCycleAmount($billingCycle);
+                $subscription = Subscription::create([
+                    'plan_id' => $plan->id,
+                    'status' => 'active',
+                    'billing_cycle' => $billingCycle,
+                    'amount_paid' => $amountPaid,
+                    'starts_at' => now(),
+                    'ends_at' => now()->addMonths($months),
+                    'trial_ends_at' => null,
+                ]);
+            } else {
+                // Start on 35-day trial; if PayU checkout is initiated, webhook/callback upgrades this to active on confirmation
+                $subscription = Subscription::create([
+                    'plan_id' => $plan->id,
+                    'status' => 'trialing',
+                    'billing_cycle' => 'trial',
+                    'amount_paid' => 0.00,
+                    'starts_at' => now(),
+                    'ends_at' => now()->addDays($trialDays),
+                    'trial_ends_at' => now()->addDays($trialDays),
+                ]);
+            }
 
             // 2. Generate unique slug
             $shopName = trim($data['shop_name'] ?? $data['name'] ?? 'My Retail Store');
@@ -90,6 +123,34 @@ class ShopOnboardingService
                 'is_open' => true,
                 'is_active' => true,
             ]);
+
+            $payment = null;
+            if ($isPayNow) {
+                $months = Plan::getCycleMonths($billingCycle);
+                $amountPaid = $plan->getCycleAmount($billingCycle);
+                $txRef = $isPayUCheckout
+                    ? ('SFPU' . strtoupper(Str::random(12)))
+                    : (!empty($data['transaction_reference'])
+                        ? trim($data['transaction_reference'])
+                        : 'SF-' . strtoupper(Str::random(10)));
+
+                $payment = Payment::create([
+                    'shop_id' => $shop->id,
+                    'plan_id' => $plan->id,
+                    'amount' => $amountPaid,
+                    'currency' => 'INR',
+                    'status' => $isPayUCheckout ? 'pending' : 'completed',
+                    'payment_method' => $data['payment_method'] ?? ($isPayUCheckout ? 'payu' : 'upi'),
+                    'payment_gateway' => $isPayUCheckout ? 'payu' : 'manual',
+                    'billing_cycle' => $billingCycle,
+                    'duration_months' => $months,
+                    'transaction_reference' => $txRef,
+                    'notes' => "{$plan->name} Plan - " . Plan::getCycleLabel($billingCycle) . ($isPayUCheckout ? ' (PayU Onboarding)' : ' (Onboarding Checkout)'),
+                    'gateway_payload' => $isPayUCheckout ? [
+                        'frontend_origin' => $data['frontend_origin'] ?? null,
+                    ] : null,
+                ]);
+            }
 
             // 4. Create or update Owner User
             $ownerName = trim($data['owner_name'] ?? $data['name'] ?? 'Store Owner');
@@ -275,9 +336,9 @@ class ShopOnboardingService
             ]);
 
             // Add an additional floor associate so dispatching can be demonstrated immediately
-            $staffEmail = 'staff.' . $shop->slug . '@shopflow.io';
+            $staffEmail = 'staff.' . $shop->slug . '@ShopsFlow.io';
             while (User::where('email', $staffEmail)->exists()) {
-                $staffEmail = 'staff.' . $shop->slug . '.' . Str::lower(Str::random(4)) . '@shopflow.io';
+                $staffEmail = 'staff.' . $shop->slug . '.' . Str::lower(Str::random(4)) . '@ShopsFlow.io';
             }
             $staffUser = User::create([
                 'name' => 'Floor Associate',
@@ -312,6 +373,8 @@ class ShopOnboardingService
                 'shop' => $shop->fresh(['subscription.plan', 'categories', 'products.primaryImage', 'locations', 'employees']),
                 'user' => $user->fresh(['currentShop', 'employee']),
                 'plain_password' => $password,
+                'subscription' => $subscription->fresh('plan'),
+                'payment' => $payment,
             ];
         });
     }

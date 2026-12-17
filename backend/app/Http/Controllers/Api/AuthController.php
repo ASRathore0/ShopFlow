@@ -43,7 +43,7 @@ class AuthController extends Controller
             $user->employee->update(['status' => 'online']);
         }
 
-        $token = $user->createToken('shopflow-token')->plainTextToken;
+        $token = $user->createToken('ShopsFlow-token')->plainTextToken;
 
         return response()->json([
             'status' => 'success',
@@ -70,7 +70,7 @@ class AuthController extends Controller
         return $this->login($request);
     }
 
-    public function publicOnboard(Request $request, ShopOnboardingService $onboardingService)
+    public function publicOnboard(Request $request, ShopOnboardingService $onboardingService, \App\Services\PayUService $payUService)
     {
         $request->validate([
             'shop_name' => 'required|string|max:255',
@@ -82,20 +82,61 @@ class AuthController extends Controller
             'address' => 'nullable|string|max:255',
             'plan_id' => 'nullable',
             'plan_slug' => 'nullable|string',
+            'checkout_mode' => 'nullable|string|in:trial,pay_now',
+            'billing_cycle' => 'nullable|string|in:3_months,6_months,1_year',
+            'payment_method' => 'nullable|string|in:upi,card,netbanking,payu',
+            'payment_gateway' => 'nullable|string|in:payu,manual',
+            'transaction_reference' => 'nullable|string|max:120',
+            'frontend_origin' => 'nullable|string|max:255',
         ]);
 
-        $result = $onboardingService->onboard($request->all());
+        $payload = $request->all();
+        if (($payload['payment_gateway'] ?? '') === 'payu' && ($payload['checkout_mode'] ?? '') === 'pay_now') {
+            $creds = $payUService->getCredentials();
+            if (!$creds['is_configured']) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'PayU gateway is not configured yet. Please start the 35-day free trial or configure PayU in Super Admin.',
+                ], 422);
+            }
+            $origin = trim((string) ($payload['frontend_origin'] ?? $request->header('Origin', '')));
+            if ($origin === '' || !preg_match('#^https?://[a-zA-Z0-9.-]+(:\d+)?$#', rtrim($origin, '/'))) {
+                $origin = rtrim((string) (config('services.payu.frontend_url') ?: $request->getSchemeAndHttpHost()), '/');
+            }
+            $payload['frontend_origin'] = rtrim($origin, '/');
+        }
+
+        $result = $onboardingService->onboard($payload);
         $user = $result['user'];
         $shop = $result['shop'];
+        $payment = $result['payment'] ?? null;
+
+        $payuCheckout = null;
+        if ($payment && $payment->payment_gateway === 'payu' && $payment->status === 'pending') {
+            $plan = \App\Models\Plan::find($payment->plan_id);
+            $callbackUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/api/payments/payu/callback';
+            $payuCheckout = $payUService->buildCheckoutSession(
+                $payment,
+                $shop,
+                $plan,
+                $user->name ?: $shop->name,
+                $user->email,
+                $user->phone ?: '9999999999',
+                $callbackUrl
+            );
+        }
 
         // Generate Sanctum access token for the newly registered shop owner
-        $token = $user->createToken('shopflow_auth_token')->plainTextToken;
+        $token = $user->createToken('ShopsFlow_auth_token')->plainTextToken;
 
         return response()->json([
             'status' => 'success',
             'message' => "Shop '{$shop->name}' onboarded successfully!",
             'data' => $shop,
             'shop' => $shop,
+            'subscription' => $result['subscription'] ?? $shop->subscription,
+            'payment' => $payment,
+            'payu_checkout' => $payuCheckout,
             'owner' => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -118,9 +159,9 @@ class AuthController extends Controller
         ], 201);
     }
 
-    public function registerShop(Request $request, ShopOnboardingService $onboardingService)
+    public function registerShop(Request $request, ShopOnboardingService $onboardingService, \App\Services\PayUService $payUService)
     {
-        return $this->publicOnboard($request, $onboardingService);
+        return $this->publicOnboard($request, $onboardingService, $payUService);
     }
 
     public function me(Request $request)

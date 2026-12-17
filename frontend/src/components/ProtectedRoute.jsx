@@ -15,7 +15,7 @@ export default function ProtectedRoute({ children, allowedRoles = [] }) {
             <Loader2 className="w-6 h-6 animate-spin" />
           </div>
           <p className="text-xs font-semibold text-slate-600 dark:text-zinc-400">
-            Authenticating ShopFlow Retail OS session...
+            Authenticating ShopsFlow Retail OS session...
           </p>
         </div>
       </div>
