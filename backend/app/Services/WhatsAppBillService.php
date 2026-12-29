@@ -15,6 +15,10 @@ class WhatsAppBillService
     public static function cleanPhone(string $phone): string
     {
         $cleaned = preg_replace('/[^0-9]/', '', $phone);
+        // Strip leading trunk 0 on Indian 11-digit numbers (e.g. 09876543210)
+        if (strlen($cleaned) === 11 && str_starts_with($cleaned, '0')) {
+            $cleaned = substr($cleaned, 1);
+        }
         if (strlen($cleaned) === 10) {
             $cleaned = '91' . $cleaned;
         }
@@ -178,7 +182,19 @@ class WhatsAppBillService
         }
 
         if ($provider === 'meta') {
-            return $this->sendViaMeta($config, $cleanedPhone, $messageBody, $order, $fallbackLink);
+            $templateParams = null;
+            if (!empty(trim((string) ($config['meta_template_name'] ?? '')))) {
+                $billNo = $order->bill_number ?: ($order->bill_serial_no ?: $order->order_number);
+                $totalFormatted = '₹' . number_format((float) $order->total_amount, 2);
+                $templateParams = [
+                    $order->customer_name ?: 'Valued Customer',
+                    $shop->name ?: 'our store',
+                    (string) ($billNo ?: 'N/A'),
+                    $totalFormatted,
+                    self::getBillCopyUrl($order, $shop),
+                ];
+            }
+            return $this->sendViaMeta($config, $cleanedPhone, $messageBody, $order, $fallbackLink, $templateParams);
         }
 
         if ($provider === 'twilio') {
@@ -256,9 +272,11 @@ class WhatsAppBillService
                         [
                             'type' => 'body',
                             'parameters' => array_map(function ($value) {
+                                // Meta rejects newlines, tabs, >4 spaces, or empty template params
+                                $clean = trim(preg_replace('/\s+/', ' ', (string) $value));
                                 return [
                                     'type' => 'text',
-                                    'text' => (string) $value,
+                                    'text' => $clean !== '' ? $clean : 'N/A',
                                 ];
                             }, $templateParams),
                         ],
@@ -530,7 +548,19 @@ class WhatsAppBillService
         }
 
         if ($provider === 'meta') {
-            return $this->sendViaMeta($config, $cleanedPhone, $messageBody, $order, $fallbackLink);
+            $templateParams = null;
+            if (!empty(trim((string) ($config['meta_template_name'] ?? '')))) {
+                $billNo = $order->bill_number ?: ($order->bill_serial_no ?: $order->order_number);
+                $totalFormatted = '₹' . number_format((float) $order->total_amount, 2);
+                $templateParams = [
+                    $order->customer_name ?: 'Valued Customer',
+                    $shop->name ?: 'our store',
+                    (string) ($billNo ?: 'N/A'),
+                    $totalFormatted,
+                    self::getBillCopyUrl($order, $shop),
+                ];
+            }
+            return $this->sendViaMeta($config, $cleanedPhone, $messageBody, $order, $fallbackLink, $templateParams);
         }
 
         if ($provider === 'twilio') {
@@ -590,7 +620,19 @@ class WhatsAppBillService
         }
 
         if ($provider === 'meta') {
-            return $this->sendViaMeta($config, $cleanedPhone, $messageBody, $order, $fallbackLink);
+            $templateParams = null;
+            if (!empty(trim((string) ($config['meta_template_name'] ?? '')))) {
+                $billNo = $order->bill_number ?: ($order->bill_serial_no ?: $order->order_number);
+                $totalFormatted = '₹' . number_format((float) $order->total_amount, 2);
+                $templateParams = [
+                    $order->customer_name ?: 'Valued Customer',
+                    $shop->name ?: 'our store',
+                    (string) ($billNo ?: 'N/A'),
+                    $totalFormatted,
+                    self::getBillCopyUrl($order, $shop),
+                ];
+            }
+            return $this->sendViaMeta($config, $cleanedPhone, $messageBody, $order, $fallbackLink, $templateParams);
         }
 
         if ($provider === 'twilio') {
