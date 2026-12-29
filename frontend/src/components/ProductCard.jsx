@@ -19,6 +19,7 @@ export default function ProductCard({ product, onSelect, onRequest, shop, shopLo
   // Resolve shop logo and branding for fallback
   const resolvedShopLogo = getCleanImageUrl(shopLogo || shop?.logo_url || product?.shop?.logo_url);
   const shopName = shop?.name || product?.shop?.name || product?.brand || 'Store';
+  const showBrand = (shop?.customer_portal_settings?.show_brand_field ?? product?.shop?.customer_portal_settings?.show_brand_field) !== false;
   const themeConfig = getThemeConfig(shop || product?.shop);
 
   // Extract all available product images
@@ -220,10 +221,16 @@ export default function ProductCard({ product, onSelect, onRequest, shop, shopLo
       <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between space-y-2">
         <div>
           {/* Brand & Category */}
-          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 font-semibold mb-0.5">
-            <span className="truncate">{product.brand || 'Showroom'}</span>
-            {product.category && <span className="text-[10px] text-slate-400 dark:text-zinc-500 truncate ml-1">{product.category.name}</span>}
-          </div>
+          {(showBrand || product.category) && (
+            <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 font-semibold mb-0.5">
+              {showBrand && <span className="truncate">{product.brand || 'Showroom'}</span>}
+              {product.category && (
+                <span className={`text-[10px] text-slate-400 dark:text-zinc-500 truncate ${showBrand ? 'ml-1' : ''}`}>
+                  {product.category.name}
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Product Name */}
           <h3

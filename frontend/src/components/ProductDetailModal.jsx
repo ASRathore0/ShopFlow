@@ -91,6 +91,7 @@ export default function ProductDetailModal({
 
   // Storefront action button configuration
   const cps = shop?.customer_portal_settings || product?.shop?.customer_portal_settings || {};
+  const showBrand = cps.show_brand_field !== false;
   const buttonMode = cps.action_button_mode || 'show_me'; // 'show_me' | 'whatsapp' | 'both'
   const showMeLabel = cps.action_button_show_me_label || 'SHOW ME';
   const whatsappLabel = cps.action_button_label || 'ORDER ON WHATSAPP';
@@ -240,8 +241,12 @@ export default function ProductDetailModal({
           {/* Header Bar */}
           <div className="px-5 py-3 sm:py-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between bg-slate-50/80 dark:bg-zinc-900/60 sticky top-0 z-10">
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
-              <span className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px]">{product.brand || 'Showroom'}</span>
-              <span>•</span>
+              {showBrand && (
+                <>
+                  <span className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px]">{product.brand || 'Showroom'}</span>
+                  <span>•</span>
+                </>
+              )}
               <span className="font-medium text-slate-600 dark:text-zinc-300">{product.category?.name || 'In Store'}</span>
             </div>
 
@@ -594,7 +599,7 @@ export default function ProductDetailModal({
           images={allImages}
           initialIndex={lightboxIndex}
           title={product.name}
-          subtitle={`${product.brand || shopName} • ₹${effectivePrice.toFixed(2)}`}
+          subtitle={`${(showBrand && product.brand) ? product.brand : shopName} • ₹${effectivePrice.toFixed(2)}`}
           fallbackLogo={resolvedShopLogo}
           onClose={() => setLightboxOpen(false)}
         />
