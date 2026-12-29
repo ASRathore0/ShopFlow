@@ -51,6 +51,28 @@ class WhatsAppBillService
     }
 
     /**
+     * Resolve dynamic URL button suffix for Meta templates (base URL: https://shopsflow.in/bill/{{1}}).
+     */
+    public static function getBillButtonSuffix(Order $order, Shop $shop): string
+    {
+        $identifier = $order->order_number ?: $order->id;
+        return "{$identifier}?shop={$shop->slug}";
+    }
+
+    /**
+     * Resolve public PDF invoice URL for Meta WhatsApp document headers.
+     */
+    public static function getBillPdfUrl(Order $order, Shop $shop): string
+    {
+        $appBase = env('APP_URL') ?: (app()->environment('production') ? 'https://shopsflow.in' : url('/'));
+        if (str_contains($appBase, 'localhost')) {
+            $appBase = 'https://shopsflow.in';
+        }
+        $identifier = $order->order_number ?: $order->id;
+        return rtrim($appBase, '/') . "/api/public/billing/bill/{$identifier}/pdf?shop={$shop->slug}";
+    }
+
+    /**
      * Build the structured text message for the bill.
      */
     public static function formatBillMessage(Order $order, Shop $shop): string
@@ -186,13 +208,16 @@ class WhatsAppBillService
             if (!empty(trim((string) ($config['meta_template_name'] ?? '')))) {
                 $billNo = $order->bill_number ?: ($order->bill_serial_no ?: $order->order_number);
                 $totalFormatted = '₹' . number_format((float) $order->total_amount, 2);
+                $hasUrlButton = !empty($config['meta_template_has_button']);
                 $templateParams = [
                     $order->customer_name ?: 'Valued Customer',
                     $shop->name ?: 'our store',
                     (string) ($billNo ?: 'N/A'),
                     $totalFormatted,
-                    self::getBillCopyUrl($order, $shop),
                 ];
+                if (!$hasUrlButton) {
+                    $templateParams[] = self::getBillCopyUrl($order, $shop);
+                }
             }
             return $this->sendViaMeta($config, $cleanedPhone, $messageBody, $order, $fallbackLink, $templateParams);
         }
@@ -223,12 +248,17 @@ class WhatsAppBillService
         string $body,
         ?Order $order = null,
         string $fallbackLink = '',
-        ?array $templateParams = null
+        ?array $templateParams = null,
+        ?string $pdfUrlOverride = null,
+        ?string $pdfFilenameOverride = null,
+        ?string $buttonSuffixOverride = null
     ): array {
         $phoneId = $config['meta_phone_number_id'] ?? null;
         $token = $config['meta_access_token'] ?? null;
         $templateName = trim((string) ($config['meta_template_name'] ?? ''));
         $templateLang = trim((string) ($config['meta_template_lang'] ?? 'en')) ?: 'en';
+        $hasPdfHeader = !empty($config['meta_template_has_pdf']);
+        $hasUrlButton = !empty($config['meta_template_has_button']);
 
         if (!$phoneId || !$token) {
             return [
@@ -247,17 +277,79 @@ class WhatsAppBillService
             $shop = $order->shop;
             $billNo = $order->bill_number ?: ($order->bill_serial_no ?: $order->order_number);
             $totalFormatted = '₹' . number_format((float) $order->total_amount, 2);
-            $billUrl = $shop ? self::getBillCopyUrl($order, $shop) : '';
             $templateParams = [
                 $order->customer_name ?: 'Valued Customer',
                 $shop ? $shop->name : 'our store',
                 (string) $billNo,
                 $totalFormatted,
-                $billUrl,
             ];
+            if (!$hasUrlButton) {
+                $templateParams[] = $shop ? self::getBillCopyUrl($order, $shop) : '';
+            }
         }
 
         if ($templateName !== '' && $templateParams !== null) {
+            $components = [];
+
+            // Optional PDF Document Header
+            if ($hasPdfHeader) {
+                $docUrl = $pdfUrlOverride;
+                $docName = $pdfFilenameOverride;
+                if (!$docUrl && $order && $order->shop) {
+                    $docUrl = self::getBillPdfUrl($order, $order->shop);
+                    $billNo = $order->bill_number ?: ($order->bill_serial_no ?: $order->order_number);
+                    $docName = 'Invoice-' . preg_replace('/[^A-Za-z0-9\-_]/', '-', (string) $billNo) . '.pdf';
+                }
+                if ($docUrl) {
+                    $components[] = [
+                        'type' => 'header',
+                        'parameters' => [
+                            [
+                                'type' => 'document',
+                                'document' => [
+                                    'link' => $docUrl,
+                                    'filename' => $docName ?: 'Invoice.pdf',
+                                ],
+                            ],
+                        ],
+                    ];
+                }
+            }
+
+            // Body parameters
+            $components[] = [
+                'type' => 'body',
+                'parameters' => array_map(function ($value) {
+                    // Meta rejects newlines, tabs, >4 spaces, or empty template params
+                    $clean = trim(preg_replace('/\s+/', ' ', (string) $value));
+                    return [
+                        'type' => 'text',
+                        'text' => $clean !== '' ? $clean : 'N/A',
+                    ];
+                }, $templateParams),
+            ];
+
+            // Optional Dynamic URL Button (e.g. "↗ Order details")
+            if ($hasUrlButton) {
+                $btnSuffix = $buttonSuffixOverride;
+                if (!$btnSuffix && $order && $order->shop) {
+                    $btnSuffix = self::getBillButtonSuffix($order, $order->shop);
+                }
+                if ($btnSuffix) {
+                    $components[] = [
+                        'type' => 'button',
+                        'sub_type' => 'url',
+                        'index' => '0',
+                        'parameters' => [
+                            [
+                                'type' => 'text',
+                                'text' => $btnSuffix,
+                            ],
+                        ],
+                    ];
+                }
+            }
+
             $payload = [
                 'messaging_product' => 'whatsapp',
                 'recipient_type' => 'individual',
@@ -268,19 +360,7 @@ class WhatsAppBillService
                     'language' => [
                         'code' => $templateLang,
                     ],
-                    'components' => [
-                        [
-                            'type' => 'body',
-                            'parameters' => array_map(function ($value) {
-                                // Meta rejects newlines, tabs, >4 spaces, or empty template params
-                                $clean = trim(preg_replace('/\s+/', ' ', (string) $value));
-                                return [
-                                    'type' => 'text',
-                                    'text' => $clean !== '' ? $clean : 'N/A',
-                                ];
-                            }, $templateParams),
-                        ],
-                    ],
+                    'components' => $components,
                 ],
             ];
         } else {
@@ -452,16 +532,45 @@ class WhatsAppBillService
             "Your WhatsApp automated billing connection is active and ready!";
 
         if ($provider === 'meta') {
-            $sampleParams = !empty(trim((string) ($config['meta_template_name'] ?? '')))
-                ? [
+            $hasTemplate = !empty(trim((string) ($config['meta_template_name'] ?? '')));
+            $hasUrlButton = !empty($config['meta_template_has_button']);
+            $hasPdfHeader = !empty($config['meta_template_has_pdf']);
+
+            $sampleParams = null;
+            $pdfUrl = null;
+            $pdfName = null;
+            $btnSuffix = null;
+
+            if ($hasTemplate) {
+                $latestOrder = Order::where('shop_id', $shop->id)
+                    ->where('type', 'pos_billing')
+                    ->latest('id')
+                    ->first();
+
+                if ($hasPdfHeader && $latestOrder) {
+                    $pdfUrl = self::getBillPdfUrl($latestOrder, $shop);
+                    $billNo = $latestOrder->bill_number ?: ($latestOrder->bill_serial_no ?: $latestOrder->order_number);
+                    $pdfName = 'Invoice-' . preg_replace('/[^A-Za-z0-9\-_]/', '-', (string) $billNo) . '.pdf';
+                }
+
+                if ($hasUrlButton) {
+                    $btnSuffix = $latestOrder
+                        ? self::getBillButtonSuffix($latestOrder, $shop)
+                        : 'TEST-001?shop=' . $shop->slug;
+                }
+
+                $sampleParams = [
                     'Test Customer',
                     $shop->name,
-                    'TEST-001',
-                    '₹999.00',
-                    self::getFrontstoreUrl($shop),
-                ]
-                : null;
-            return $this->sendViaMeta($config, $cleaned, $testBody, null, '', $sampleParams);
+                    $latestOrder ? (string) ($latestOrder->bill_number ?: $latestOrder->order_number) : 'TEST-001',
+                    $latestOrder ? ('₹' . number_format((float) $latestOrder->total_amount, 2)) : '₹999.00',
+                ];
+                if (!$hasUrlButton) {
+                    $sampleParams[] = self::getFrontstoreUrl($shop);
+                }
+            }
+
+            return $this->sendViaMeta($config, $cleaned, $testBody, null, '', $sampleParams, $pdfUrl, $pdfName, $btnSuffix);
         }
 
         if ($provider === 'twilio') {
@@ -552,13 +661,16 @@ class WhatsAppBillService
             if (!empty(trim((string) ($config['meta_template_name'] ?? '')))) {
                 $billNo = $order->bill_number ?: ($order->bill_serial_no ?: $order->order_number);
                 $totalFormatted = '₹' . number_format((float) $order->total_amount, 2);
+                $hasUrlButton = !empty($config['meta_template_has_button']);
                 $templateParams = [
                     $order->customer_name ?: 'Valued Customer',
                     $shop->name ?: 'our store',
                     (string) ($billNo ?: 'N/A'),
                     $totalFormatted,
-                    self::getBillCopyUrl($order, $shop),
                 ];
+                if (!$hasUrlButton) {
+                    $templateParams[] = self::getBillCopyUrl($order, $shop);
+                }
             }
             return $this->sendViaMeta($config, $cleanedPhone, $messageBody, $order, $fallbackLink, $templateParams);
         }
@@ -624,13 +736,16 @@ class WhatsAppBillService
             if (!empty(trim((string) ($config['meta_template_name'] ?? '')))) {
                 $billNo = $order->bill_number ?: ($order->bill_serial_no ?: $order->order_number);
                 $totalFormatted = '₹' . number_format((float) $order->total_amount, 2);
+                $hasUrlButton = !empty($config['meta_template_has_button']);
                 $templateParams = [
                     $order->customer_name ?: 'Valued Customer',
                     $shop->name ?: 'our store',
                     (string) ($billNo ?: 'N/A'),
                     $totalFormatted,
-                    self::getBillCopyUrl($order, $shop),
                 ];
+                if (!$hasUrlButton) {
+                    $templateParams[] = self::getBillCopyUrl($order, $shop);
+                }
             }
             return $this->sendViaMeta($config, $cleanedPhone, $messageBody, $order, $fallbackLink, $templateParams);
         }

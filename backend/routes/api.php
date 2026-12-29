@@ -117,7 +117,8 @@ Route::get('/requests/{id}/status', function ($id) {
     return response()->json(['status' => 'success', 'data' => $req]);
 });
 
-// Public Customer Bill Receipt View (Direct copy from WhatsApp / QR)
+// Public Customer Bill Receipt View & PDF Download (Direct copy from WhatsApp / QR)
+Route::get('/public/billing/bill/{identifier}/pdf', [BillingController::class, 'getPublicBillPdf']);
 Route::get('/public/billing/bill/{identifier}', [BillingController::class, 'getPublicBill']);
 
 // Authenticated Routes (Staff, Admin, Super Admin)

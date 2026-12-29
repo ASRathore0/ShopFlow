@@ -974,6 +974,60 @@ class BillingController extends Controller
     }
 
     /**
+     * Public endpoint: generate and stream a downloadable/attachable PDF invoice.
+     * Used by Meta WhatsApp Cloud API document headers and customer downloads.
+     */
+    public function getPublicBillPdf(Request $request, $identifier)
+    {
+        $shopSlug = $request->query('shop');
+        $query = Order::where('type', 'pos_billing')
+            ->with(['items.product', 'items.variant', 'shop']);
+
+        if ($shopSlug) {
+            $shop = Shop::where('slug', $shopSlug)->first();
+            if ($shop) {
+                $query->where('shop_id', $shop->id);
+            }
+        }
+
+        $order = (clone $query)->where('order_number', $identifier)->first();
+
+        if (!$order && is_numeric($identifier)) {
+            $order = (clone $query)->where('id', (int) $identifier)->first();
+            if (!$order) {
+                $order = (clone $query)->where('bill_number', (string) $identifier)->first();
+            }
+            if (!$order) {
+                $order = (clone $query)->where('bill_serial_no', (int) $identifier)->first();
+            }
+        }
+
+        if (!$order) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Bill receipt not found.',
+            ], 404);
+        }
+
+        $shop = $order->shop;
+        $billNo = $order->bill_number ?: ($order->bill_serial_no ?: $order->order_number);
+        $safeFilename = 'Invoice-' . preg_replace('/[^A-Za-z0-9\-_]/', '-', (string) $billNo) . '.pdf';
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.invoice', [
+            'order' => $order,
+            'shop' => $shop,
+            'billNo' => $billNo,
+            'tagline' => $shop->bill_tagline ?: ($shop->shop_type ? 'Deals In : ' . ucwords(str_replace('_', ' ', $shop->shop_type)) : 'Retail & Consumer Goods'),
+            'terms' => $shop->bill_terms ?: 'No Return, Only Exchange Within 3 Days Onwards 2 pm',
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->stream($safeFilename, [
+            'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'public, max-age=300',
+        ]);
+    }
+
+    /**
      * Fast customer lookup by mobile/WhatsApp or name for POS auto-suggestion.
      */
     public function searchCustomers(Request $request)

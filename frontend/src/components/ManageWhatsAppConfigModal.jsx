@@ -22,6 +22,8 @@ export default function ManageWhatsAppConfigModal({
   const [metaAccessToken, setMetaAccessToken] = useState('');
   const [metaTemplateName, setMetaTemplateName] = useState('');
   const [metaTemplateLang, setMetaTemplateLang] = useState('en');
+  const [metaTemplateHasPdf, setMetaTemplateHasPdf] = useState(false);
+  const [metaTemplateHasButton, setMetaTemplateHasButton] = useState(false);
 
   // Twilio configuration
   const [twilioSid, setTwilioSid] = useState('');
@@ -57,6 +59,8 @@ export default function ManageWhatsAppConfigModal({
           setMetaAccessToken(c.meta_access_token || '');
           setMetaTemplateName(c.meta_template_name || '');
           setMetaTemplateLang(c.meta_template_lang || 'en');
+          setMetaTemplateHasPdf(Boolean(c.meta_template_has_pdf));
+          setMetaTemplateHasButton(Boolean(c.meta_template_has_button));
 
           setTwilioSid(c.twilio_account_sid || '');
           setTwilioAuthToken(c.twilio_auth_token || '');
@@ -83,6 +87,8 @@ export default function ManageWhatsAppConfigModal({
       meta_access_token: metaAccessToken.trim(),
       meta_template_name: metaTemplateName.trim(),
       meta_template_lang: metaTemplateLang.trim() || 'en',
+      meta_template_has_pdf: metaTemplateHasPdf,
+      meta_template_has_button: metaTemplateHasButton,
       twilio_account_sid: twilioSid.trim(),
       twilio_auth_token: twilioAuthToken.trim(),
       twilio_from_number: twilioFromNumber.trim(),
@@ -127,6 +133,8 @@ export default function ManageWhatsAppConfigModal({
       meta_access_token: metaAccessToken.trim(),
       meta_template_name: metaTemplateName.trim(),
       meta_template_lang: metaTemplateLang.trim() || 'en',
+      meta_template_has_pdf: metaTemplateHasPdf,
+      meta_template_has_button: metaTemplateHasButton,
       twilio_account_sid: twilioSid.trim(),
       twilio_auth_token: twilioAuthToken.trim(),
       twilio_from_number: twilioFromNumber.trim(),
@@ -371,12 +379,48 @@ export default function ManageWhatsAppConfigModal({
                     />
                   </div>
                 </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <label className="flex items-start gap-2 p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={metaTemplateHasPdf}
+                      onChange={(e) => setMetaTemplateHasPdf(e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span className="text-[11px] leading-tight">
+                      <span className="font-bold text-slate-800 dark:text-zinc-200 block">Attach PDF Invoice Header</span>
+                      <span className="text-slate-500">Template header is set to Document (PDF)</span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2 p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={metaTemplateHasButton}
+                      onChange={(e) => setMetaTemplateHasButton(e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span className="text-[11px] leading-tight">
+                      <span className="font-bold text-slate-800 dark:text-zinc-200 block">Include &quot;Order details&quot; Button</span>
+                      <span className="text-slate-500">Uses 4 body vars + dynamic URL button</span>
+                    </span>
+                  </label>
+                </div>
                 <p className="text-[10px] text-emerald-800/80 dark:text-emerald-300/80 leading-relaxed">
-                  Leave blank to send plain text (only works if the customer messaged you in the last 24h).
-                  With an approved <strong>Utility</strong> template, variables map in order:{' '}
-                  <code>{'{{1}}'}</code> Customer, <code>{'{{2}}'}</code> Shop,{' '}
-                  <code>{'{{3}}'}</code> Bill No, <code>{'{{4}}'}</code> Total,{' '}
-                  <code>{'{{5}}'}</code> Bill Link.
+                  {metaTemplateHasButton ? (
+                    <>
+                      Variables map in order: <code>{'{{1}}'}</code> Customer, <code>{'{{2}}'}</code> Shop,{' '}
+                      <code>{'{{3}}'}</code> Bill No, <code>{'{{4}}'}</code> Total. Button opens{' '}
+                      <code>https://shopsflow.in/bill/{'{{1}}'}</code>.
+                    </>
+                  ) : (
+                    <>
+                      Leave blank to send plain text (only works if the customer messaged you in the last 24h).
+                      With an approved <strong>Utility</strong> template, variables map in order:{' '}
+                      <code>{'{{1}}'}</code> Customer, <code>{'{{2}}'}</code> Shop,{' '}
+                      <code>{'{{3}}'}</code> Bill No, <code>{'{{4}}'}</code> Total,{' '}
+                      <code>{'{{5}}'}</code> Bill Link.
+                    </>
+                  )}
                 </p>
               </div>
             )}
