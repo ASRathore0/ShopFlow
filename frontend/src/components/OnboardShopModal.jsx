@@ -221,23 +221,44 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
     setTimeout(() => setCopied(false), 2500);
   };
 
+  const stepsMeta = [
+    { id: 1, label: 'Store Details' },
+    { id: 2, label: 'Owner Account' },
+    { id: 3, label: 'Plan & Launch' },
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 dark:bg-black/85 backdrop-blur-md animate-fade-in overflow-y-auto">
-      <div className="bg-white dark:bg-[#151518] border border-slate-200 dark:border-zinc-800 w-full max-w-xl rounded-3xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/70 dark:bg-black/85 backdrop-blur-md animate-fade-in">
+      <div className="bg-white dark:bg-[#121215] border-t sm:border border-slate-200/80 dark:border-zinc-800 w-full sm:max-w-2xl rounded-t-[28px] sm:rounded-3xl shadow-2xl shadow-slate-900/20 dark:shadow-black/60 overflow-hidden max-h-[94vh] sm:max-h-[90vh] flex flex-col">
+        {/* Mobile grab handle */}
+        <div className="sm:hidden pt-2.5 pb-1 flex justify-center bg-white dark:bg-[#121215] shrink-0">
+          <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-zinc-700" />
+        </div>
+
+        {/* Branded Top Accent Bar */}
+        <div className="h-1 w-full bg-gradient-to-r from-blue-600 via-indigo-500 to-emerald-500 shrink-0" />
+
         {/* Header */}
-        <div className="px-5 sm:px-7 py-4 border-b border-slate-100 dark:border-zinc-800 flex items-center justify-between bg-slate-50/80 dark:bg-zinc-900/60 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-blue-700 to-blue-500 flex items-center justify-center text-white shadow-md shadow-blue-500/25">
-              <Store className="w-4 h-4" />
+        <div className="px-4 sm:px-7 py-3.5 sm:py-4 border-b border-slate-100 dark:border-zinc-800/80 flex items-center justify-between gap-3 bg-white dark:bg-[#121215] shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-600/25 shrink-0">
+              <Store className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                {step === 4 ? 'Store Activated!' : 'Onboard Your Retail Store'}
-              </h3>
-              <p className="text-[10px] sm:text-xs text-slate-500 dark:text-zinc-400">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight truncate">
+                  {step === 4 ? 'Store Activated!' : 'Launch Your Store'}
+                </h3>
+                {step < 4 && (
+                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                    {TRIAL_DAYS}-Day Free Trial
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400 truncate">
                 {step === 4
                   ? 'Your store is live with starter layout & catalog'
-                  : `Step ${step} of 3 • ${TRIAL_DAYS}-day free full-feature trial`}
+                  : 'Set up your ShopsFlow retail portal in under 2 minutes'}
               </p>
             </div>
           </div>
@@ -245,65 +266,117 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
+            aria-label="Close modal"
+            className="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Step Progress Pills (Steps 1-3) */}
+        {/* Labeled Stepper (Steps 1-3) */}
         {step < 4 && (
-          <div className="px-5 sm:px-7 pt-4 pb-1 grid grid-cols-3 gap-2 shrink-0">
-            <div className={`h-1.5 rounded-full transition-colors ${step >= 1 ? 'bg-blue-600' : 'bg-slate-200 dark:bg-zinc-800'}`} />
-            <div className={`h-1.5 rounded-full transition-colors ${step >= 2 ? 'bg-blue-600' : 'bg-slate-200 dark:bg-zinc-800'}`} />
-            <div className={`h-1.5 rounded-full transition-colors ${step >= 3 ? 'bg-blue-600' : 'bg-slate-200 dark:bg-zinc-800'}`} />
+          <div className="px-4 sm:px-7 py-3 bg-slate-50/70 dark:bg-zinc-900/50 border-b border-slate-100 dark:border-zinc-800/70 shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              {stepsMeta.map((s, idx) => {
+                const isDone = step > s.id;
+                const isActive = step === s.id;
+                return (
+                  <React.Fragment key={s.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isDone) {
+                          setError('');
+                          setStep(s.id);
+                        }
+                      }}
+                      className={`flex items-center gap-2 shrink-0 transition-opacity ${isDone ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
+                    >
+                      <span
+                        className={`w-6 h-6 rounded-full text-[11px] font-black flex items-center justify-center transition-all ${
+                          isDone
+                            ? 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30'
+                            : isActive
+                              ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/30 ring-4 ring-blue-600/15'
+                              : 'bg-slate-200 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400'
+                        }`}
+                      >
+                        {isDone ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : s.id}
+                      </span>
+                      <span
+                        className={`text-[11px] sm:text-xs font-bold ${
+                          isActive
+                            ? 'text-slate-900 dark:text-white'
+                            : isDone
+                              ? 'text-emerald-700 dark:text-emerald-400 hidden sm:inline'
+                              : 'text-slate-400 dark:text-zinc-500 hidden sm:inline'
+                        }`}
+                      >
+                        {s.label}
+                      </span>
+                    </button>
+                    {idx < stepsMeta.length - 1 && (
+                      <div
+                        className={`flex-1 h-0.5 rounded-full transition-colors ${
+                          step > s.id ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-zinc-800'
+                        }`}
+                      />
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </div>
           </div>
         )}
 
         {/* Error message */}
         {error && (
-          <div className="mx-5 sm:mx-7 mt-3 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div className="mx-4 sm:mx-7 mt-3 p-3 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-start gap-2 shrink-0">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* Body content */}
-        <div className="p-5 sm:p-7 overflow-y-auto space-y-4 flex-1">
+        {/* Scrollable Body */}
+        <div className="p-4 sm:p-7 overflow-y-auto space-y-5 flex-1 overscroll-contain">
           {/* STEP 1: STORE PROFILE */}
           {step === 1 && (
-            <div className="space-y-4 animate-fade-in">
+            <div className="space-y-5 animate-fade-in">
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                  Store Details
+                <h4 className="text-base font-black text-slate-900 dark:text-white">
+                  Tell us about your store
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                  Enter your physical store's name and retail specialty.
+                  We&apos;ll tailor your starter categories, catalog, and floor layout automatically.
                 </p>
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                  Shop Name *
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block">
+                  Shop Name <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Apex Electronics & Gadgets"
-                  value={form.shop_name}
-                  onChange={(e) => setForm({ ...form, shop_name: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
-                <span className="text-[10px] text-slate-400 dark:text-zinc-500 font-mono mt-1 block">
-                  Generated Store URL: ShopsFlow.io/shop/{previewSlug}
-                </span>
+                <div className="relative">
+                  <Store className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. VR Collection"
+                    value={form.shop_name}
+                    onChange={(e) => setForm({ ...form, shop_name: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white pl-10 pr-3.5 py-3 rounded-xl border border-slate-200 dark:border-zinc-700 text-sm sm:text-xs font-medium focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:outline-none transition-all"
+                  />
+                </div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-900 border border-slate-200/70 dark:border-zinc-800 text-[11px] text-slate-500 dark:text-zinc-400 font-mono max-w-full truncate">
+                  <QrCode className="w-3 h-3 text-blue-600 shrink-0" />
+                  <span className="truncate">shopsflow.in/shop/<strong className="text-slate-800 dark:text-zinc-200">{previewSlug}</strong></span>
+                </div>
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block mb-1.5">
-                  Retail Vertical (Tailors Starter Layout & Catalog)
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block">
+                  Retail Category
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {verticalOptions.map((v) => {
                     const Icon = v.icon;
                     const isSelected = form.shop_type === v.id;
@@ -312,22 +385,34 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                         key={v.id}
                         type="button"
                         onClick={() => setForm({ ...form, shop_type: v.id })}
-                        className={`p-3 rounded-2xl border text-left flex items-start gap-2.5 transition-all ${isSelected
-                            ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-500 ring-2 ring-blue-500/20'
-                            : 'bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
-                          }`}
+                        className={`p-3 rounded-2xl border-2 text-left flex items-center gap-3 transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-blue-50/80 dark:bg-blue-950/30 border-blue-600 shadow-sm shadow-blue-600/10'
+                            : 'bg-white dark:bg-zinc-900/70 border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
+                        }`}
                       >
-                        <div className={`p-1.5 rounded-xl shrink-0 ${isSelected ? 'bg-blue-600 text-white' : 'bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'}`}>
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                            isSelected
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400'
+                          }`}
+                        >
                           <Icon className="w-4 h-4" />
                         </div>
-                        <div className="min-w-0">
-                          <div className={`text-xs font-bold ${isSelected ? 'text-blue-700 dark:text-blue-300' : 'text-slate-900 dark:text-white'}`}>
+                        <div className="min-w-0 flex-1">
+                          <div className={`text-xs font-extrabold truncate ${isSelected ? 'text-blue-700 dark:text-blue-300' : 'text-slate-900 dark:text-white'}`}>
                             {v.name}
                           </div>
-                          <div className="text-[10px] text-slate-500 dark:text-zinc-400">
+                          <div className="text-[10px] text-slate-500 dark:text-zinc-400 truncate">
                             {v.desc}
                           </div>
                         </div>
+                        {isSelected && (
+                          <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0">
+                            <Check className="w-3 h-3 stroke-[3]" />
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -335,29 +420,35 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                    Store Phone (Optional)
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block">
+                    Store Phone <span className="text-slate-400 font-normal">(Optional)</span>
                   </label>
-                  <input
-                    type="text"
-                    placeholder="+1 (555) 234-5678"
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="tel"
+                      placeholder="+91 98765 43210"
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                      className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white pl-10 pr-3.5 py-3 rounded-xl border border-slate-200 dark:border-zinc-700 text-sm sm:text-xs font-medium focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                    Physical Store Address
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block">
+                    Store Address <span className="text-slate-400 font-normal">(Optional)</span>
                   </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 450 Market St, Floor 1"
-                    value={form.address}
-                    onChange={(e) => setForm({ ...form, address: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
+                  <div className="relative">
+                    <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="e.g. MG Road, Floor 1"
+                      value={form.address}
+                      onChange={(e) => setForm({ ...form, address: e.target.value })}
+                      className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white pl-10 pr-3.5 py-3 rounded-xl border border-slate-200 dark:border-zinc-700 text-sm sm:text-xs font-medium focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -367,69 +458,77 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
           {step === 2 && (
             <div className="space-y-4 animate-fade-in">
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                  Shop Owner Credentials
+                <h4 className="text-base font-black text-slate-900 dark:text-white">
+                  Create your owner account
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                  You'll use these credentials to access the Shop Owner Admin panel.
+                  Use these credentials to sign in to your Store Admin dashboard &amp; POS billing.
                 </p>
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                  Your Full Name *
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block">
+                  Full Name <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Alex Morgan"
-                  value={form.owner_name}
-                  onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
+                <div className="relative">
+                  <Users className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Amit Singh"
+                    value={form.owner_name}
+                    onChange={(e) => setForm({ ...form, owner_name: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white pl-10 pr-3.5 py-3 rounded-xl border border-slate-200 dark:border-zinc-700 text-sm sm:text-xs font-medium focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                  Business Email Address *
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block">
+                  Business Email <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="email"
-                  required
-                  placeholder="alex@yourstore.com"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                />
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="email"
+                    required
+                    placeholder="owner@yourstore.com"
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white pl-10 pr-3.5 py-3 rounded-xl border border-slate-200 dark:border-zinc-700 text-sm sm:text-xs font-medium focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+                  />
+                </div>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
                   <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                    Admin Password * (Min. 6 chars)
+                    Admin Password <span className="text-rose-500">*</span>{' '}
+                    <span className="text-[10px] font-normal text-slate-400">(Min. 6 chars)</span>
                   </label>
                   <button
                     type="button"
                     onClick={handleGeneratePassword}
-                    className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
+                    className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3" />
-                    <span>Generate Password</span>
+                    <span>Auto-generate</span>
                   </button>
                 </div>
-                <div className="relative mt-1">
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
-                    placeholder="••••••••"
+                    placeholder="Create a strong password"
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 pr-10 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white pl-10 pr-11 py-3 rounded-xl border border-slate-200 dark:border-zinc-700 text-sm sm:text-xs font-mono focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-zinc-200 cursor-pointer"
                     title={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -437,11 +536,24 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                 </div>
               </div>
 
-              <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-2xl border border-blue-200 dark:border-blue-900/60 text-xs text-blue-700 dark:text-blue-300 flex items-start gap-2">
-                <Shield className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>
-                  Automatic store initialization: When you complete onboarding, your store will be preloaded with starter categories, micro-locations, and a floor staff associate for testing.
-                </span>
+              {/* Included Setup Highlights */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-900/70 border border-slate-200/80 dark:border-zinc-800 space-y-2.5">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  Included automatically at launch
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700 dark:text-zinc-300">
+                  {[
+                    'Starter categories & catalog',
+                    'Floor shelf & rack mapping',
+                    'Digital entrance QR signage',
+                    'POS & WhatsApp billing ready',
+                  ].map((feat) => (
+                    <div key={feat} className="flex items-center gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      <span className="font-medium">{feat}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}
@@ -449,19 +561,17 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
           {/* STEP 3: PLAN SELECTION, 3/6/12M CYCLE & TRIAL OR CHECKOUT */}
           {step === 3 && (
             <div className="space-y-4 animate-fade-in">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    Choose Plan &amp; Billing Duration
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                    Includes a {TRIAL_DAYS}-day free trial, or pay upfront for 3, 6, or 12 months.
-                  </p>
-                </div>
+              <div>
+                <h4 className="text-base font-black text-slate-900 dark:text-white">
+                  Choose your plan &amp; activation
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                  Start free for {TRIAL_DAYS} days or save more by paying upfront for 3, 6, or 12 months.
+                </p>
               </div>
 
-              {/* Mandatory 3 Months / 6 Months / 1 Year Cycle Picker */}
-              <div className="p-1.5 rounded-2xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 grid grid-cols-3 gap-1.5">
+              {/* Billing Cycle Segmented Control */}
+              <div className="p-1 rounded-2xl bg-slate-100 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 grid grid-cols-3 gap-1">
                 {BILLING_CYCLES.map((cycle) => {
                   const active = form.billing_cycle === cycle.id;
                   return (
@@ -469,13 +579,14 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                       key={cycle.id}
                       type="button"
                       onClick={() => setForm({ ...form, billing_cycle: cycle.id })}
-                      className={`py-2 px-2 rounded-xl text-center transition-all cursor-pointer ${active
-                          ? 'bg-blue-600 text-white shadow-sm'
-                          : 'text-slate-600 dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800'
-                        }`}
+                      className={`py-2 px-1.5 sm:px-2 rounded-xl text-center transition-all cursor-pointer ${
+                        active
+                          ? 'bg-white dark:bg-zinc-800 text-blue-600 dark:text-blue-400 shadow-sm ring-1 ring-slate-200/80 dark:ring-zinc-700'
+                          : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
                     >
                       <div className="text-xs font-extrabold">{cycle.label}</div>
-                      <div className={`text-[9px] font-semibold ${active ? 'text-blue-100' : 'text-slate-400'}`}>
+                      <div className={`text-[9px] font-bold ${active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400 dark:text-zinc-500'}`}>
                         {cycle.saveNote}
                       </div>
                     </button>
@@ -484,7 +595,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
               </div>
 
               {/* Plans List */}
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {planOptions.map((p) => {
                   const isSelected = form.plan_slug === p.id;
                   const cyclePrice = getPlanCyclePrice(p, form.billing_cycle);
@@ -494,36 +605,53 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                       key={p.id}
                       type="button"
                       onClick={() => setForm({ ...form, plan_slug: p.id })}
-                      className={`w-full p-3.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${isSelected
-                          ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-500 ring-2 ring-blue-500/20'
-                          : 'bg-slate-50 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
-                        }`}
+                      className={`w-full p-3.5 sm:p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-600 shadow-sm shadow-blue-600/10'
+                          : 'bg-white dark:bg-zinc-900/70 border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700'
+                      }`}
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-xs text-slate-900 dark:text-white">
-                            {p.name}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              isSelected ? 'border-blue-600 bg-blue-600' : 'border-slate-300 dark:border-zinc-600'
+                            }`}
+                          >
+                            {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                           </span>
-                          <span className="text-[10px] font-semibold text-slate-400">
-                            ({formatInr(p.monthlyPrice)}/mo base)
-                          </span>
-                          {p.badge && (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                              {p.badge}
-                            </span>
-                          )}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-black text-sm text-slate-900 dark:text-white">
+                                {p.name}
+                              </span>
+                              {p.badge && (
+                                <span className="text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-wider bg-blue-600 text-white">
+                                  {p.badge}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
+                              {p.features.slice(0, 3).map((f) => (
+                                <span key={f} className="inline-flex items-center gap-1">
+                                  <Check className="w-3 h-3 text-emerald-500 shrink-0" />
+                                  <span>{f}</span>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5 truncate">
-                          {p.features.slice(0, 3).join(' • ')}
-                        </div>
-                      </div>
 
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-black text-slate-900 dark:text-white">
-                          {formatInr(cyclePrice)}
-                        </div>
-                        <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                          {selectedCycleMeta.shortLabel} ({formatInr(effMonthly)}/mo)
+                        <div className="text-right shrink-0">
+                          <div className="text-base font-black text-slate-900 dark:text-white leading-tight">
+                            {formatInr(cyclePrice)}
+                          </div>
+                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
+                            {formatInr(effMonthly)}/mo
+                          </div>
+                          <div className="text-[9px] text-slate-400 line-through">
+                            {formatInr(p.monthlyPrice)}/mo
+                          </div>
                         </div>
                       </div>
                     </button>
@@ -531,40 +659,42 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                 })}
               </div>
 
-              {/* Activation Mode: 35-Day Free Trial vs Pay Now Checkout */}
+              {/* Activation Mode: Free Trial vs Pay Now */}
               <div className="space-y-2">
                 <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400 block">
-                  Payment Option
+                  How would you like to activate?
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, checkout_mode: 'trial' })}
-                    className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${form.checkout_mode === 'trial'
-                        ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/25'
+                    className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                      form.checkout_mode === 'trial'
+                        ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/25 shadow-sm'
                         : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900'
-                      }`}
+                    }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-slate-900 dark:text-white">
                         {TRIAL_DAYS}-Day Free Trial
                       </span>
                       <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">₹0 Today</span>
                     </div>
-                    <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1">
-                      Full access for {TRIAL_DAYS} days. Upgrade to 3M / 6M / 1Y anytime later.
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
+                      Full access immediately. Upgrade anytime later.
                     </p>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setForm({ ...form, checkout_mode: 'pay_now' })}
-                    className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${form.checkout_mode === 'pay_now'
-                        ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/25'
+                    className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                      form.checkout_mode === 'pay_now'
+                        ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/25 shadow-sm'
                         : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900'
-                      }`}
+                    }`}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-extrabold text-slate-900 dark:text-white">
                         Pay &amp; Activate Now
                       </span>
@@ -572,8 +702,8 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                         {formatInr(checkoutTotal)}
                       </span>
                     </div>
-                    <p className="text-[10px] text-slate-500 dark:text-zinc-400 mt-1">
-                      Pay for {selectedCycleMeta.label} upfront ({selectedPlanObj.name}).
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
+                      Upfront {selectedCycleMeta.label} plan via PayU India.
                     </p>
                   </button>
                 </div>
@@ -584,7 +714,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                 <div className="rounded-2xl bg-slate-50/90 dark:bg-zinc-900/90 border border-slate-200 dark:border-zinc-800 p-4 space-y-3.5">
                   <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-zinc-800">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                      <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                         <ShieldCheck className="w-4 h-4" />
                       </div>
                       <div>
@@ -598,7 +728,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                         </div>
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-right shrink-0">
                       <div className="text-[10px] font-semibold text-slate-400 uppercase">Total Due</div>
                       <div className="text-sm font-black text-slate-900 dark:text-white">
                         {formatInr(checkoutTotal)}
@@ -612,20 +742,22 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                       <button
                         type="button"
                         onClick={() => setAdminGatewayMode('payu')}
-                        className={`py-1.5 px-2.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${adminGatewayMode === 'payu'
+                        className={`py-2 px-2.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                          adminGatewayMode === 'payu'
                             ? 'bg-white dark:bg-zinc-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
                             : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
-                          }`}
+                        }`}
                       >
                         PayU Online Checkout
                       </button>
                       <button
                         type="button"
                         onClick={() => setAdminGatewayMode('manual')}
-                        className={`py-1.5 px-2.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${adminGatewayMode === 'manual'
+                        className={`py-2 px-2.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                          adminGatewayMode === 'manual'
                             ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-white shadow-sm'
                             : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
-                          }`}
+                        }`}
                       >
                         Mark Paid (Manual)
                       </button>
@@ -638,7 +770,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                       placeholder="Optional UTR / Payment Reference ID (auto-generated if blank)"
                       value={form.transaction_reference}
                       onChange={(e) => setForm({ ...form, transaction_reference: e.target.value })}
-                      className="w-full bg-white dark:bg-zinc-950 text-slate-900 dark:text-white px-3 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      className="w-full bg-white dark:bg-zinc-950 text-slate-900 dark:text-white px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     />
                   ) : (
                     <div className="space-y-2.5">
@@ -665,21 +797,21 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                 </div>
               )}
 
-              {/* Summary box */}
-              <div className="p-3.5 bg-slate-50 dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 text-xs space-y-1.5">
-                <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                  <span>Store Name:</span>
-                  <strong className="text-slate-900 dark:text-white">{form.shop_name}</strong>
+              {/* Compact Order Summary */}
+              <div className="p-3.5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200/80 dark:border-zinc-800 text-xs space-y-1.5">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 dark:text-zinc-400">Store</span>
+                  <strong className="text-slate-900 dark:text-white truncate">{form.shop_name}</strong>
                 </div>
-                <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                  <span>Plan &amp; Billing:</span>
-                  <strong className="text-slate-900 dark:text-white">
-                    {selectedPlanObj.name} · {form.checkout_mode === 'trial' ? `${TRIAL_DAYS}-Day Free Trial` : `${selectedCycleMeta.label} (${formatInr(checkoutTotal)})`}
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500 dark:text-zinc-400">Admin Login</span>
+                  <strong className="text-slate-900 dark:text-white truncate">{form.email}</strong>
+                </div>
+                <div className="flex justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-zinc-800">
+                  <span className="text-slate-500 dark:text-zinc-400">Activation</span>
+                  <strong className="text-slate-900 dark:text-white text-right">
+                    {selectedPlanObj.name} &middot; {form.checkout_mode === 'trial' ? `${TRIAL_DAYS}-Day Free Trial` : `${selectedCycleMeta.label} (${formatInr(checkoutTotal)})`}
                   </strong>
-                </div>
-                <div className="flex justify-between text-slate-600 dark:text-zinc-400">
-                  <span>Store Admin:</span>
-                  <strong className="text-slate-900 dark:text-white">{form.email}</strong>
                 </div>
               </div>
             </div>
@@ -688,66 +820,60 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
           {/* STEP 4: ONBOARDING SUCCESS SCREEN */}
           {step === 4 && createdResult && (
             <div className="text-center space-y-4 py-2 animate-fade-in">
-              <div className="w-14 h-14 rounded-3xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-8 h-8" />
+              <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center mx-auto shadow-sm">
+                <CheckCircle2 className="w-9 h-9" />
               </div>
 
               <div className="space-y-1">
-                <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
                   Welcome to ShopsFlow, {createdResult.shop?.name}!
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto">
-                  Your store catalog, micro-locations, entrance QR signage, and floor staff dispatcher are now fully active.
+                <p className="text-xs text-slate-500 dark:text-zinc-400 max-w-sm mx-auto leading-relaxed">
+                  Your storefront, micro-locations, entrance QR signage, and POS billing are ready to use.
                 </p>
               </div>
 
               {/* Ready credentials card */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-left text-xs space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-zinc-400">Storefront URL:</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-zinc-400">Storefront URL</span>
                   <a
                     href={`/shop/${createdResult.shop?.slug}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="font-mono text-blue-600 dark:text-blue-400 font-bold hover:underline flex items-center gap-1"
+                    className="font-mono text-blue-600 dark:text-blue-400 font-bold hover:underline flex items-center gap-1 truncate"
                   >
-                    <span>/shop/{createdResult.shop?.slug}</span>
-                    <ExternalLink className="w-3 h-3" />
+                    <span className="truncate">/shop/{createdResult.shop?.slug}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
                   </a>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-zinc-400">Admin Email:</span>
-                  <strong className="font-mono text-slate-900 dark:text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-zinc-400">Admin Email</span>
+                  <strong className="font-mono text-slate-900 dark:text-white truncate">
                     {createdResult.owner?.email || createdResult.user?.email || form.email}
                   </strong>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500 dark:text-zinc-400">Admin Password:</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-500 dark:text-zinc-400">Admin Password</span>
                   <strong className="font-mono text-emerald-600 dark:text-emerald-400">
                     {createdResult.initial_password || form.password}
                   </strong>
                 </div>
-                <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-zinc-800">
-                  <span className="text-slate-500 dark:text-zinc-400">Assigned Role:</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">
-                    Shop Owner Admin
-                  </span>
-                </div>
-                <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-zinc-800">
-                  <span className="text-slate-500 dark:text-zinc-400">Subscription Plan:</span>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/60 dark:border-zinc-800">
+                  <span className="text-slate-500 dark:text-zinc-400">Plan Status</span>
                   {createdResult.subscription?.status === 'active' ? (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                      Active • {getCycleMeta(createdResult.subscription?.billing_cycle).label} Paid ({formatInr(createdResult.payment?.amount || createdResult.subscription?.amount_paid)})
+                      Active &middot; {getCycleMeta(createdResult.subscription?.billing_cycle).label} ({formatInr(createdResult.payment?.amount || createdResult.subscription?.amount_paid)})
                     </span>
                   ) : (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                      {TRIAL_DAYS}-Day Free Trial Active
+                      {TRIAL_DAYS}-Day Free Trial
                     </span>
                   )}
                 </div>
                 {createdResult.payment?.transaction_reference && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500 dark:text-zinc-400">Payment Reference:</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500 dark:text-zinc-400">Payment Ref</span>
                     <span className="font-mono text-[11px] font-bold text-slate-700 dark:text-zinc-300">
                       {createdResult.payment.transaction_reference}
                     </span>
@@ -757,12 +883,12 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                 <button
                   type="button"
                   onClick={handleCopyCredentials}
-                  className="w-full mt-2 py-2 px-3 rounded-xl bg-slate-200 dark:bg-zinc-800 hover:bg-slate-300 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                  className="w-full mt-2 py-2.5 px-3 rounded-xl bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 border border-slate-200 dark:border-zinc-700 text-slate-800 dark:text-zinc-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
                   {copied ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      <span className="text-emerald-600 dark:text-emerald-400">Credentials Copied to Clipboard!</span>
+                      <span className="text-emerald-600 dark:text-emerald-400">Credentials Copied!</span>
                     </>
                   ) : (
                     <>
@@ -774,25 +900,25 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
               </div>
 
               {/* Direct action buttons */}
-              <div className="space-y-2 pt-2">
+              <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
                   onClick={handleLoginAsNewOwner}
                   disabled={loading}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm shadow-xl shadow-blue-600/25 flex items-center justify-center gap-2 transition-all"
+                  className="w-full py-3.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm shadow-xl shadow-blue-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
                 >
                   {loading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     <>
                       <Store className="w-4 h-4" />
-                      <span>{user?.role === 'super_admin' ? 'Open Store Admin Panel' : 'Log In As This Shop Owner'}</span>
+                      <span>{user?.role === 'super_admin' ? 'Open Store Admin Panel' : 'Go to My Dashboard'}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
                 </button>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <a
                     href={`/shop/${createdResult.shop?.slug}`}
                     target="_blank"
@@ -800,13 +926,13 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                     className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <QrCode className="w-3.5 h-3.5 text-blue-500" />
-                    <span>Customer QR</span>
+                    <span>View Storefront</span>
                   </a>
 
                   <button
                     type="button"
                     onClick={onClose}
-                    className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                    className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                     <span>Done</span>
@@ -817,24 +943,27 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
           )}
         </div>
 
-        {/* Footer Navigation (Steps 1-3) */}
+        {/* Sticky Footer Navigation (Steps 1-3) */}
         {step < 4 && (
-          <div className="px-5 sm:px-7 py-4 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between bg-slate-50/50 dark:bg-zinc-900/40 shrink-0">
+          <div className="px-4 sm:px-7 py-3.5 sm:py-4 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-3 bg-white dark:bg-[#121215] shrink-0">
             {step > 1 ? (
               <button
                 type="button"
-                onClick={() => setStep(step - 1)}
+                onClick={() => {
+                  setError('');
+                  setStep(step - 1);
+                }}
                 disabled={loading}
-                className="py-2.5 px-4 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors flex items-center gap-1.5"
+                className="py-2.5 sm:py-3 px-4 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-zinc-700 transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Back
+                <span>Back</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onClose}
-                className="py-2.5 px-4 text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white text-xs font-bold"
+                className="py-2.5 sm:py-3 px-3 text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
@@ -855,21 +984,21 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                   setError('');
                   setStep(step + 1);
                 }}
-                className="py-2.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md shadow-blue-600/20 transition-all"
+                className="flex-1 sm:flex-none py-2.5 sm:py-3 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
               >
                 <span>Continue</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleSubmit}
                 disabled={loading}
-                className="py-2.5 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-2 shadow-lg shadow-blue-600/25 transition-all"
+                className="flex-1 sm:flex-none py-2.5 sm:py-3 px-6 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 transition-all cursor-pointer"
               >
                 {loading ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" />
                     <span>
                       {form.checkout_mode === 'pay_now' && (user?.role !== 'super_admin' || adminGatewayMode === 'payu')
                         ? 'Redirecting to PayU...'
@@ -886,7 +1015,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                     <span>
                       {form.checkout_mode === 'pay_now'
                         ? (user?.role === 'super_admin' && adminGatewayMode === 'manual'
-                            ? `Mark Paid (${formatInr(checkoutTotal)}) & Launch`
+                            ? `Mark Paid (${formatInr(checkoutTotal)})`
                             : `Proceed to Pay ${formatInr(checkoutTotal)}`)
                         : `Start ${TRIAL_DAYS}-Day Free Trial`}
                     </span>
