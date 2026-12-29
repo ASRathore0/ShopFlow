@@ -21,6 +21,7 @@ export default function ManageWhatsAppConfigModal({
   const [metaWabaId, setMetaWabaId] = useState('');
   const [metaAccessToken, setMetaAccessToken] = useState('');
   const [metaTemplateName, setMetaTemplateName] = useState('');
+  const [metaTemplateLang, setMetaTemplateLang] = useState('en');
 
   // Twilio configuration
   const [twilioSid, setTwilioSid] = useState('');
@@ -55,6 +56,7 @@ export default function ManageWhatsAppConfigModal({
           setMetaWabaId(c.meta_waba_id || '');
           setMetaAccessToken(c.meta_access_token || '');
           setMetaTemplateName(c.meta_template_name || '');
+          setMetaTemplateLang(c.meta_template_lang || 'en');
 
           setTwilioSid(c.twilio_account_sid || '');
           setTwilioAuthToken(c.twilio_auth_token || '');
@@ -80,6 +82,7 @@ export default function ManageWhatsAppConfigModal({
       meta_waba_id: metaWabaId.trim(),
       meta_access_token: metaAccessToken.trim(),
       meta_template_name: metaTemplateName.trim(),
+      meta_template_lang: metaTemplateLang.trim() || 'en',
       twilio_account_sid: twilioSid.trim(),
       twilio_auth_token: twilioAuthToken.trim(),
       twilio_from_number: twilioFromNumber.trim(),
@@ -123,6 +126,7 @@ export default function ManageWhatsAppConfigModal({
       meta_waba_id: metaWabaId.trim(),
       meta_access_token: metaAccessToken.trim(),
       meta_template_name: metaTemplateName.trim(),
+      meta_template_lang: metaTemplateLang.trim() || 'en',
       twilio_account_sid: twilioSid.trim(),
       twilio_auth_token: twilioAuthToken.trim(),
       twilio_from_number: twilioFromNumber.trim(),
@@ -340,6 +344,40 @@ export default function ManageWhatsAppConfigModal({
                     Requires <code>whatsapp_business_messaging</code> permission.
                   </span>
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div className="sm:col-span-2">
+                    <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
+                      Approved Template Name (Recommended for walk-in bills)
+                    </label>
+                    <input
+                      type="text"
+                      value={metaTemplateName}
+                      onChange={(e) => setMetaTemplateName(e.target.value)}
+                      placeholder="e.g. shopflow_bill_receipt"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-700 dark:text-zinc-300 block mb-1">
+                      Template Language
+                    </label>
+                    <input
+                      type="text"
+                      value={metaTemplateLang}
+                      onChange={(e) => setMetaTemplateLang(e.target.value)}
+                      placeholder="en"
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+                <p className="text-[10px] text-emerald-800/80 dark:text-emerald-300/80 leading-relaxed">
+                  Leave blank to send plain text (only works if the customer messaged you in the last 24h).
+                  With an approved <strong>Utility</strong> template, variables map in order:{' '}
+                  <code>{'{{1}}'}</code> Customer, <code>{'{{2}}'}</code> Shop,{' '}
+                  <code>{'{{3}}'}</code> Bill No, <code>{'{{4}}'}</code> Total,{' '}
+                  <code>{'{{5}}'}</code> Bill Link.
+                </p>
               </div>
             )}
 

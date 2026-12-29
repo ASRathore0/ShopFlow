@@ -198,11 +198,21 @@ class WhatsAppBillService
 
     /**
      * Send message via Meta WhatsApp Cloud API.
+     * If `meta_template_name` is configured, sends a template message (works outside 24h window).
+     * Otherwise falls back to a free-form text message (requires active 24h customer service window).
      */
-    public function sendViaMeta(array $config, string $phone, string $body, ?Order $order = null, string $fallbackLink = ''): array
-    {
+    public function sendViaMeta(
+        array $config,
+        string $phone,
+        string $body,
+        ?Order $order = null,
+        string $fallbackLink = '',
+        ?array $templateParams = null
+    ): array {
         $phoneId = $config['meta_phone_number_id'] ?? null;
         $token = $config['meta_access_token'] ?? null;
+        $templateName = trim((string) ($config['meta_template_name'] ?? ''));
+        $templateLang = trim((string) ($config['meta_template_lang'] ?? 'en')) ?: 'en';
 
         if (!$phoneId || !$token) {
             return [
@@ -216,19 +226,62 @@ class WhatsAppBillService
 
         $url = "https://graph.facebook.com/v20.0/{$phoneId}/messages";
 
+        // Build template parameters automatically for bill orders when a template is configured
+        if ($templateName !== '' && $templateParams === null && $order) {
+            $shop = $order->shop;
+            $billNo = $order->bill_number ?: ($order->bill_serial_no ?: $order->order_number);
+            $totalFormatted = '₹' . number_format((float) $order->total_amount, 2);
+            $billUrl = $shop ? self::getBillCopyUrl($order, $shop) : '';
+            $templateParams = [
+                $order->customer_name ?: 'Valued Customer',
+                $shop ? $shop->name : 'our store',
+                (string) $billNo,
+                $totalFormatted,
+                $billUrl,
+            ];
+        }
+
+        if ($templateName !== '' && $templateParams !== null) {
+            $payload = [
+                'messaging_product' => 'whatsapp',
+                'recipient_type' => 'individual',
+                'to' => $phone,
+                'type' => 'template',
+                'template' => [
+                    'name' => $templateName,
+                    'language' => [
+                        'code' => $templateLang,
+                    ],
+                    'components' => [
+                        [
+                            'type' => 'body',
+                            'parameters' => array_map(function ($value) {
+                                return [
+                                    'type' => 'text',
+                                    'text' => (string) $value,
+                                ];
+                            }, $templateParams),
+                        ],
+                    ],
+                ],
+            ];
+        } else {
+            $payload = [
+                'messaging_product' => 'whatsapp',
+                'recipient_type' => 'individual',
+                'to' => $phone,
+                'type' => 'text',
+                'text' => [
+                    'preview_url' => false,
+                    'body' => $body,
+                ],
+            ];
+        }
+
         try {
             $response = Http::withToken($token)
                 ->timeout(12)
-                ->post($url, [
-                    'messaging_product' => 'whatsapp',
-                    'recipient_type' => 'individual',
-                    'to' => $phone,
-                    'type' => 'text',
-                    'text' => [
-                        'preview_url' => false,
-                        'body' => $body,
-                    ],
-                ]);
+                ->post($url, $payload);
 
             if ($response->successful()) {
                 if ($order) {
@@ -238,12 +291,13 @@ class WhatsAppBillService
                     ]);
                 }
 
+                $modeLabel = ($payload['type'] === 'template') ? "template '{$templateName}'" : 'text';
                 return [
                     'success' => true,
                     'status' => 'sent',
                     'provider' => 'meta',
                     'data' => $response->json(),
-                    'message' => 'Bill sent successfully to customer WhatsApp via Meta API!',
+                    'message' => "Bill sent successfully to customer WhatsApp via Meta API ({$modeLabel})!",
                 ];
             } else {
                 Log::warning('Meta WhatsApp API Error', [
@@ -380,7 +434,16 @@ class WhatsAppBillService
             "Your WhatsApp automated billing connection is active and ready!";
 
         if ($provider === 'meta') {
-            return $this->sendViaMeta($config, $cleaned, $testBody);
+            $sampleParams = !empty(trim((string) ($config['meta_template_name'] ?? '')))
+                ? [
+                    'Test Customer',
+                    $shop->name,
+                    'TEST-001',
+                    '₹999.00',
+                    self::getFrontstoreUrl($shop),
+                ]
+                : null;
+            return $this->sendViaMeta($config, $cleaned, $testBody, null, '', $sampleParams);
         }
 
         if ($provider === 'twilio') {
