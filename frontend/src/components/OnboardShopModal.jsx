@@ -47,6 +47,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
   const [copied, setCopied] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [payuConfig, setPayuConfig] = useState({ is_configured: false, mode: 'test' });
+  const [adminGatewayMode, setAdminGatewayMode] = useState('payu'); // 'payu' | 'manual'
 
   const [form, setForm] = useState(() => createInitialForm(initialPlan, initialCycle));
 
@@ -60,7 +61,10 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
       setForm(createInitialForm(initialPlan, initialCycle));
       adminService.getPayUConfig()
         .then((res) => {
-          if (res?.data) setPayuConfig(res.data);
+          if (res?.data) {
+            setPayuConfig(res.data);
+            setAdminGatewayMode(res.data.is_configured ? 'payu' : 'manual');
+          }
         })
         .catch(() => { });
     }
@@ -104,8 +108,8 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
     setError('');
     setLoading(true);
 
-    const isPublicPayU = user?.role !== 'super_admin' && form.checkout_mode === 'pay_now';
-    if (isPublicPayU && !payuConfig.is_configured) {
+    const usePayU = form.checkout_mode === 'pay_now' && (user?.role !== 'super_admin' || adminGatewayMode === 'payu');
+    if (usePayU && !payuConfig.is_configured) {
       setError('PayU payment gateway is not configured yet. Please select the 35-Day Free Trial to launch right away.');
       setLoading(false);
       return;
@@ -123,9 +127,9 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
       checkout_mode: form.checkout_mode || 'trial',
       billing_cycle: form.billing_cycle || '3_months',
       payment_method: form.checkout_mode === 'pay_now' ? form.payment_method : undefined,
-      payment_gateway: isPublicPayU ? 'payu' : 'manual',
-      frontend_origin: isPublicPayU ? window.location.origin : undefined,
-      transaction_reference: (!isPublicPayU && form.checkout_mode === 'pay_now')
+      payment_gateway: usePayU ? 'payu' : 'manual',
+      frontend_origin: usePayU ? window.location.origin : undefined,
+      transaction_reference: (!usePayU && form.checkout_mode === 'pay_now')
         ? (form.transaction_reference?.trim() || undefined)
         : undefined,
     };
@@ -135,6 +139,11 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
       if (user?.role === 'super_admin') {
         const res = await superAdminService.createShop(payload);
         if (res && (res.status === 'success' || res.shop)) {
+          if (res.payu_checkout?.payment_url && res.payu_checkout?.params) {
+            redirectingToPayU = true;
+            submitPayUForm(res.payu_checkout);
+            return;
+          }
           setCreatedResult({
             success: true,
             shop: res.shop || res.data,
@@ -602,13 +611,45 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                     ))}
                   </div>
                   {user?.role === 'super_admin' ? (
-                    <input
-                      type="text"
-                      placeholder="Optional UTR / Payment Reference ID (auto-generated if blank)"
-                      value={form.transaction_reference}
-                      onChange={(e) => setForm({ ...form, transaction_reference: e.target.value })}
-                      className="w-full bg-white dark:bg-zinc-900 text-slate-900 dark:text-white px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    />
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAdminGatewayMode('payu')}
+                          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${adminGatewayMode === 'payu'
+                              ? 'bg-emerald-600 text-white border-emerald-600'
+                              : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
+                            }`}
+                        >
+                          PayU Checkout (Redirect)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setAdminGatewayMode('manual')}
+                          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${adminGatewayMode === 'manual'
+                              ? 'bg-slate-900 dark:bg-zinc-700 text-white border-slate-900'
+                              : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
+                            }`}
+                        >
+                          Mark Paid (Manual)
+                        </button>
+                      </div>
+                      {adminGatewayMode === 'manual' ? (
+                        <input
+                          type="text"
+                          placeholder="Optional UTR / Payment Reference ID (auto-generated if blank)"
+                          value={form.transaction_reference}
+                          onChange={(e) => setForm({ ...form, transaction_reference: e.target.value })}
+                          className="w-full bg-white dark:bg-zinc-900 text-slate-900 dark:text-white px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                        />
+                      ) : (
+                        <div className="text-[11px] text-slate-600 dark:text-zinc-300 bg-white/80 dark:bg-zinc-900/80 px-3 py-2 rounded-xl border border-blue-200/70 dark:border-blue-900/40">
+                          {payuConfig.is_configured
+                            ? `Redirects to PayU India (${payuConfig.mode === 'live' ? 'Live' : 'Test'} Gateway) after creating the store.`
+                            : 'PayU credentials not configured yet — select Mark Paid (Manual) or configure PayU.'}
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <div className="text-[11px] text-slate-600 dark:text-zinc-300 bg-white/80 dark:bg-zinc-900/80 px-3 py-2 rounded-xl border border-blue-200/70 dark:border-blue-900/40">
                       {payuConfig.is_configured

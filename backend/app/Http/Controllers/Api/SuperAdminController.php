@@ -102,7 +102,7 @@ class SuperAdminController extends Controller
         ]);
     }
 
-    public function createShop(Request $request, ShopOnboardingService $onboardingService)
+    public function createShop(Request $request, ShopOnboardingService $onboardingService, \App\Services\PayUService $payUService)
     {
         $this->ensureSuperAdmin($request);
 
@@ -119,9 +119,22 @@ class SuperAdminController extends Controller
             'plan_slug' => 'nullable|string',
             'checkout_mode' => 'nullable|string|in:trial,pay_now',
             'billing_cycle' => 'nullable|string|in:3_months,6_months,1_year',
-            'payment_method' => 'nullable|string|in:upi,card,netbanking',
+            'payment_method' => 'nullable|string|in:upi,card,netbanking,payu',
+            'payment_gateway' => 'nullable|string|in:payu,manual',
+            'frontend_origin' => 'nullable|string|max:255',
             'transaction_reference' => 'nullable|string|max:120',
         ]);
+
+        $usePayU = ($request->checkout_mode === 'pay_now' && $request->payment_gateway === 'payu');
+        if ($usePayU) {
+            $creds = $payUService->getCredentials();
+            if (!$creds['is_configured']) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'PayU gateway is not configured yet. Please save your PayU credentials first.',
+                ], 422);
+            }
+        }
 
         $shopName = $request->shop_name ?: ($request->name ?: 'New Retail Store');
 
@@ -137,6 +150,11 @@ class SuperAdminController extends Controller
             $planId = $defaultPlan ? $defaultPlan->id : null;
         }
 
+        $frontendOrigin = trim((string) ($request->frontend_origin ?: $request->header('Origin', '')));
+        if ($frontendOrigin === '' || !preg_match('#^https?://[a-zA-Z0-9.-]+(:\d+)?$#', rtrim($frontendOrigin, '/'))) {
+            $frontendOrigin = rtrim((string) (config('services.payu.frontend_url') ?: $request->getSchemeAndHttpHost()), '/');
+        }
+
         $data = [
             'shop_name' => $shopName,
             'name' => $shopName,
@@ -150,11 +168,30 @@ class SuperAdminController extends Controller
             'checkout_mode' => $request->checkout_mode ?: 'trial',
             'billing_cycle' => $request->billing_cycle ?: '3_months',
             'payment_method' => $request->payment_method ?: 'upi',
+            'payment_gateway' => $usePayU ? 'payu' : 'manual',
+            'frontend_origin' => rtrim($frontendOrigin, '/'),
             'transaction_reference' => $request->transaction_reference,
         ];
 
         $result = $onboardingService->onboard($data);
         $shop = $result['shop'];
+        $payment = $result['payment'] ?? null;
+        $owner = $result['user'];
+
+        $payuCheckout = null;
+        if ($usePayU && $payment && $payment->payment_gateway === 'payu' && $payment->status === 'pending') {
+            $plan = Plan::find($payment->plan_id);
+            $callbackUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/api/payments/payu/callback';
+            $payuCheckout = $payUService->buildCheckoutSession(
+                $payment,
+                $shop,
+                $plan,
+                $owner->name ?: $shop->name,
+                $owner->email,
+                $owner->phone ?: '9999999999',
+                $callbackUrl
+            );
+        }
 
         return response()->json([
             'status' => 'success',
@@ -168,8 +205,9 @@ class SuperAdminController extends Controller
             ]),
             'shop' => $shop,
             'subscription' => $result['subscription'] ?? $shop->subscription,
-            'payment' => $result['payment'] ?? null,
-            'owner' => $result['user'],
+            'payment' => $payment,
+            'payu_checkout' => $payuCheckout,
+            'owner' => $owner,
             'initial_password' => $result['plain_password'],
         ], 201);
     }
