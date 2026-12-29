@@ -104,27 +104,22 @@ class AuthController extends Controller
                 $origin = rtrim((string) (config('services.payu.frontend_url') ?: $request->getSchemeAndHttpHost()), '/');
             }
             $payload['frontend_origin'] = rtrim($origin, '/');
+            $callbackUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/api/payments/payu/callback';
+            $deferred = $payUService->initiateDeferredOnboarding($payload, $callbackUrl);
+
+            return response()->json([
+                'status' => 'success',
+                'deferred_onboarding' => true,
+                'message' => 'Redirecting to PayU payment gateway. Your store will be created once payment succeeds.',
+                'payment' => $deferred['payment'],
+                'payu_checkout' => $deferred['payu_checkout'],
+            ], 201);
         }
 
         $result = $onboardingService->onboard($payload);
         $user = $result['user'];
         $shop = $result['shop'];
         $payment = $result['payment'] ?? null;
-
-        $payuCheckout = null;
-        if ($payment && $payment->payment_gateway === 'payu' && $payment->status === 'pending') {
-            $plan = \App\Models\Plan::find($payment->plan_id);
-            $callbackUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/api/payments/payu/callback';
-            $payuCheckout = $payUService->buildCheckoutSession(
-                $payment,
-                $shop,
-                $plan,
-                $user->name ?: $shop->name,
-                $user->email,
-                $user->phone ?: '9999999999',
-                $callbackUrl
-            );
-        }
 
         // Generate Sanctum access token for the newly registered shop owner
         $token = $user->createToken('ShopsFlow_auth_token')->plainTextToken;
@@ -136,7 +131,7 @@ class AuthController extends Controller
             'shop' => $shop,
             'subscription' => $result['subscription'] ?? $shop->subscription,
             'payment' => $payment,
-            'payu_checkout' => $payuCheckout,
+            'payu_checkout' => null,
             'owner' => [
                 'id' => $user->id,
                 'name' => $user->name,

@@ -173,25 +173,23 @@ class SuperAdminController extends Controller
             'transaction_reference' => $request->transaction_reference,
         ];
 
+        if ($usePayU) {
+            $callbackUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/api/payments/payu/callback';
+            $deferred = $payUService->initiateDeferredOnboarding($data, $callbackUrl);
+
+            return response()->json([
+                'status' => 'success',
+                'deferred_onboarding' => true,
+                'message' => 'Redirecting to PayU payment gateway. The store will be created once payment succeeds.',
+                'payment' => $deferred['payment'],
+                'payu_checkout' => $deferred['payu_checkout'],
+            ], 201);
+        }
+
         $result = $onboardingService->onboard($data);
         $shop = $result['shop'];
         $payment = $result['payment'] ?? null;
         $owner = $result['user'];
-
-        $payuCheckout = null;
-        if ($usePayU && $payment && $payment->payment_gateway === 'payu' && $payment->status === 'pending') {
-            $plan = Plan::find($payment->plan_id);
-            $callbackUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/api/payments/payu/callback';
-            $payuCheckout = $payUService->buildCheckoutSession(
-                $payment,
-                $shop,
-                $plan,
-                $owner->name ?: $shop->name,
-                $owner->email,
-                $owner->phone ?: '9999999999',
-                $callbackUrl
-            );
-        }
 
         return response()->json([
             'status' => 'success',
@@ -206,7 +204,7 @@ class SuperAdminController extends Controller
             'shop' => $shop,
             'subscription' => $result['subscription'] ?? $shop->subscription,
             'payment' => $payment,
-            'payu_checkout' => $payuCheckout,
+            'payu_checkout' => null,
             'owner' => $owner,
             'initial_password' => $result['plain_password'],
         ], 201);

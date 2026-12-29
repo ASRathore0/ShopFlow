@@ -172,7 +172,7 @@ class PayUService
      */
     public function buildCheckoutSession(
         Payment $payment,
-        Shop $shop,
+        ?Shop $shop,
         Plan $plan,
         string $customerName,
         string $customerEmail,
@@ -202,7 +202,7 @@ class PayUService
             'phone' => $phone,
             'surl' => $callbackUrl,
             'furl' => $callbackUrl,
-            'udf1' => (string) $shop->id,
+            'udf1' => (string) ($shop?->id ?? ''),
             'udf2' => (string) $plan->id,
             'udf3' => (string) ($payment->billing_cycle ?: '3_months'),
             'udf4' => (string) $payment->id,
@@ -216,6 +216,95 @@ class PayUService
             'mode' => $creds['mode'],
             'payment_url' => $creds['payment_url'],
             'params' => $params,
+        ];
+    }
+
+    /**
+     * Create a pending PayU payment for deferred onboarding.
+     * The Shop, User, and Subscription are NOT created until PayU confirms payment success.
+     */
+    public function initiateDeferredOnboarding(array $data, string $callbackUrl): array
+    {
+        $creds = $this->getCredentials();
+        if (!$creds['is_configured']) {
+            throw new \RuntimeException('PayU Merchant Key and Salt are not configured.');
+        }
+
+        $plan = null;
+        if (!empty($data['plan_id'])) {
+            $plan = Plan::find($data['plan_id']);
+        }
+        if (!$plan && !empty($data['plan_slug'])) {
+            $plan = Plan::where('slug', $data['plan_slug'])->first();
+        }
+        if (!$plan) {
+            $plan = Plan::where('slug', 'growth')->first() ?? Plan::firstOrFail();
+        }
+
+        $billingCycle = in_array($data['billing_cycle'] ?? '', Plan::VALID_CYCLES, true)
+            ? $data['billing_cycle']
+            : '3_months';
+        $months = Plan::getCycleMonths($billingCycle);
+        $amount = $plan->getCycleAmount($billingCycle);
+        $txRef = 'SFPU' . strtoupper(\Illuminate\Support\Str::random(12));
+
+        $shopName = trim((string) ($data['shop_name'] ?? $data['name'] ?? 'My Retail Store'));
+        $ownerName = trim((string) ($data['owner_name'] ?? ($shopName . ' Admin')));
+        $email = trim((string) ($data['email'] ?? 'owner@shopsflow.in'));
+        $phone = trim((string) ($data['phone'] ?? '9999999999'));
+        $rawPassword = (string) ($data['password'] ?? 'password123');
+
+        $onboardingData = [
+            'shop_name' => $shopName,
+            'name' => $shopName,
+            'shop_type' => $data['shop_type'] ?? 'electronics',
+            'email' => $email,
+            'owner_name' => $ownerName,
+            'password_encrypted' => Crypt::encryptString($rawPassword),
+            'phone' => $phone,
+            'address' => $data['address'] ?? null,
+            'plan_id' => $plan->id,
+            'plan_slug' => $plan->slug,
+            'checkout_mode' => 'pay_now',
+            'billing_cycle' => $billingCycle,
+            'payment_method' => $data['payment_method'] ?? 'payu',
+            'payment_gateway' => 'manual',
+            'skip_payment_record' => true,
+        ];
+
+        $payment = Payment::create([
+            'shop_id' => null,
+            'plan_id' => $plan->id,
+            'amount' => $amount,
+            'currency' => 'INR',
+            'status' => 'pending',
+            'payment_method' => $data['payment_method'] ?? 'payu',
+            'payment_gateway' => 'payu',
+            'billing_cycle' => $billingCycle,
+            'duration_months' => $months,
+            'transaction_reference' => $txRef,
+            'notes' => "{$plan->name} Plan - " . Plan::getCycleLabel($billingCycle) . " (PayU Onboarding: {$shopName})",
+            'gateway_payload' => [
+                'frontend_origin' => $data['frontend_origin'] ?? null,
+                'payu_mode' => $creds['mode'],
+                'is_deferred_onboarding' => true,
+                'onboarding_data' => $onboardingData,
+            ],
+        ]);
+
+        $checkout = $this->buildCheckoutSession(
+            $payment,
+            null,
+            $plan,
+            $ownerName ?: $shopName,
+            $email,
+            $phone,
+            $callbackUrl
+        );
+
+        return [
+            'payment' => $payment,
+            'payu_checkout' => $checkout,
         ];
     }
 
@@ -345,12 +434,59 @@ class PayUService
         return DB::transaction(function () use ($payment, $gatewayData) {
             /** @var Payment $locked */
             $locked = Payment::lockForUpdate()->findOrFail($payment->id);
+            $payload = is_array($locked->gateway_payload) ? $locked->gateway_payload : [];
+
+            // Deferred onboarding: create the Shop, User & active Subscription ONLY after PayU confirms success
+            if (empty($locked->shop_id) && !empty($payload['is_deferred_onboarding']) && !empty($payload['onboarding_data'])) {
+                $onboardData = $payload['onboarding_data'];
+                if (!empty($onboardData['password_encrypted'])) {
+                    try {
+                        $onboardData['password'] = Crypt::decryptString($onboardData['password_encrypted']);
+                    } catch (DecryptException $e) {
+                        $onboardData['password'] = 'password123';
+                    }
+                    unset($onboardData['password_encrypted']);
+                }
+                $onboardData['skip_payment_record'] = true;
+                $onboardData['checkout_mode'] = 'pay_now';
+                $onboardData['payment_gateway'] = 'manual';
+
+                $onboardResult = app(ShopOnboardingService::class)->onboard($onboardData);
+                $shop = $onboardResult['shop'];
+                $subscription = $onboardResult['subscription'] ?? $shop->subscription;
+
+                // Scrub sensitive onboarding payload once shop is created
+                unset($payload['onboarding_data']['password_encrypted']);
+                $payload['gateway_response'] = $gatewayData;
+                $payload['onboarded_shop_id'] = $shop->id;
+                if (!empty($gatewayData['mode'])) {
+                    $payload['payu_payment_mode'] = $gatewayData['mode'];
+                }
+
+                $locked->update([
+                    'shop_id' => $shop->id,
+                    'status' => 'completed',
+                    'payment_gateway' => 'payu',
+                    'payment_method' => strtolower((string) ($gatewayData['mode'] ?? $locked->payment_method ?: 'payu')),
+                    'gateway_payment_id' => $gatewayData['mihpayid'] ?? $locked->gateway_payment_id,
+                    'bank_ref_num' => $gatewayData['bank_ref_num'] ?? $locked->bank_ref_num,
+                    'failure_reason' => null,
+                    'gateway_payload' => $payload,
+                ]);
+
+                return [
+                    'payment' => $locked->fresh('plan'),
+                    'subscription' => $subscription?->load('plan'),
+                    'shop' => $shop,
+                    'already_processed' => false,
+                ];
+            }
+
             $shop = Shop::with('subscription')->findOrFail($locked->shop_id);
             $plan = Plan::findOrFail($locked->plan_id);
 
             $alreadyCompleted = ($locked->status === 'completed');
 
-            $payload = is_array($locked->gateway_payload) ? $locked->gateway_payload : [];
             $payload['gateway_response'] = $gatewayData;
             if (!empty($gatewayData['mode'])) {
                 $payload['payu_payment_mode'] = $gatewayData['mode'];

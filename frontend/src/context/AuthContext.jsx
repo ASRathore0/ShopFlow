@@ -64,10 +64,10 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const res = await api.post('/onboard', shopData);
-      const { shop, owner, initial_password, token: newToken, user: newUser } = res.data;
+      const { shop, owner, initial_password, token: newToken, user: newUser, deferred_onboarding: deferred } = res.data;
 
-      // If NOT logged in as super admin, authenticate as the new shop owner immediately
-      if (user?.role !== 'super_admin' && newToken && newUser) {
+      // If NOT deferred (e.g. trial/manual) and NOT logged in as super admin, authenticate immediately
+      if (!deferred && user?.role !== 'super_admin' && newToken && newUser) {
         setToken(newToken);
         setUser(newUser);
         localStorage.setItem('ShopsFlow_token', newToken);
@@ -76,6 +76,7 @@ export const AuthProvider = ({ children }) => {
 
       return {
         success: true,
+        deferred_onboarding: Boolean(deferred),
         shop,
         owner,
         subscription: res.data.subscription || shop?.subscription || null,

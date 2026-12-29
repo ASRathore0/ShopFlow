@@ -4,7 +4,7 @@ import {
   Store, Sparkles, Check, ArrowRight, ArrowLeft, Shield, Users,
   MapPin, Phone, Mail, Lock, QrCode, ExternalLink, Loader2, X,
   ShoppingBag, Laptop, Shirt, Compass, CheckCircle2, AlertCircle, Copy,
-  Eye, EyeOff, Armchair, Package, CreditCard, Calendar
+  Eye, EyeOff, Armchair, Package, CreditCard, Calendar, ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -579,82 +579,87 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                 </div>
               </div>
 
-              {/* Inline Payment Method when paying upfront */}
+              {/* Clean Checkout Section when paying upfront */}
               {form.checkout_mode === 'pay_now' && (
-                <div className="p-3.5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/50 space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-700 dark:text-zinc-200 flex items-center gap-1.5">
-                      <CreditCard className="w-3.5 h-3.5 text-blue-600" />
-                      Checkout Method ({selectedCycleMeta.label})
-                    </span>
-                    <strong className="text-blue-600 dark:text-blue-400">
-                      Payable: {formatInr(checkoutTotal)}
-                    </strong>
+                <div className="rounded-2xl bg-slate-50/90 dark:bg-zinc-900/90 border border-slate-200 dark:border-zinc-800 p-4 space-y-3.5">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-zinc-800">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                        <ShieldCheck className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight">
+                          {user?.role === 'super_admin' && adminGatewayMode === 'manual'
+                            ? 'Manual Payment Recording'
+                            : 'Secure PayU India Checkout'}
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-zinc-400">
+                          {selectedPlanObj.name} Plan &middot; {selectedCycleMeta.label}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] font-semibold text-slate-400 uppercase">Total Due</div>
+                      <div className="text-sm font-black text-slate-900 dark:text-white">
+                        {formatInr(checkoutTotal)}
+                      </div>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: 'upi', label: 'UPI / QR' },
-                      { id: 'card', label: 'Card' },
-                      { id: 'netbanking', label: 'NetBanking' },
-                    ].map((m) => (
+
+                  {/* Super Admin segmented toggle only */}
+                  {user?.role === 'super_admin' && (
+                    <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-zinc-800">
                       <button
-                        key={m.id}
                         type="button"
-                        onClick={() => setForm({ ...form, payment_method: m.id })}
-                        className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${form.payment_method === m.id
-                            ? 'bg-blue-600 text-white border-blue-600'
-                            : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
+                        onClick={() => setAdminGatewayMode('payu')}
+                        className={`py-1.5 px-2.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${adminGatewayMode === 'payu'
+                            ? 'bg-white dark:bg-zinc-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
+                            : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
                           }`}
                       >
-                        {m.label}
+                        PayU Online Checkout
                       </button>
-                    ))}
-                  </div>
-                  {user?.role === 'super_admin' ? (
-                    <div className="space-y-2">
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setAdminGatewayMode('payu')}
-                          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${adminGatewayMode === 'payu'
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
-                            }`}
-                        >
-                          PayU Checkout (Redirect)
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setAdminGatewayMode('manual')}
-                          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${adminGatewayMode === 'manual'
-                              ? 'bg-slate-900 dark:bg-zinc-700 text-white border-slate-900'
-                              : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700'
-                            }`}
-                        >
-                          Mark Paid (Manual)
-                        </button>
-                      </div>
-                      {adminGatewayMode === 'manual' ? (
-                        <input
-                          type="text"
-                          placeholder="Optional UTR / Payment Reference ID (auto-generated if blank)"
-                          value={form.transaction_reference}
-                          onChange={(e) => setForm({ ...form, transaction_reference: e.target.value })}
-                          className="w-full bg-white dark:bg-zinc-900 text-slate-900 dark:text-white px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                        />
-                      ) : (
-                        <div className="text-[11px] text-slate-600 dark:text-zinc-300 bg-white/80 dark:bg-zinc-900/80 px-3 py-2 rounded-xl border border-blue-200/70 dark:border-blue-900/40">
-                          {payuConfig.is_configured
-                            ? `Redirects to PayU India (${payuConfig.mode === 'live' ? 'Live' : 'Test'} Gateway) after creating the store.`
-                            : 'PayU credentials not configured yet — select Mark Paid (Manual) or configure PayU.'}
-                        </div>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setAdminGatewayMode('manual')}
+                        className={`py-1.5 px-2.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${adminGatewayMode === 'manual'
+                            ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-white shadow-sm'
+                            : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+                          }`}
+                      >
+                        Mark Paid (Manual)
+                      </button>
                     </div>
+                  )}
+
+                  {user?.role === 'super_admin' && adminGatewayMode === 'manual' ? (
+                    <input
+                      type="text"
+                      placeholder="Optional UTR / Payment Reference ID (auto-generated if blank)"
+                      value={form.transaction_reference}
+                      onChange={(e) => setForm({ ...form, transaction_reference: e.target.value })}
+                      className="w-full bg-white dark:bg-zinc-950 text-slate-900 dark:text-white px-3 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
                   ) : (
-                    <div className="text-[11px] text-slate-600 dark:text-zinc-300 bg-white/80 dark:bg-zinc-900/80 px-3 py-2 rounded-xl border border-blue-200/70 dark:border-blue-900/40">
-                      {payuConfig.is_configured
-                        ? `Redirects to PayU India (${payuConfig.mode === 'live' ? 'Live' : 'Test'} Gateway) after creating your store.`
-                        : 'PayU credentials not configured yet — choose 35-Day Free Trial or configure PayU in Super Admin.'}
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {['UPI / QR', 'Credit / Debit Card', 'NetBanking', 'Wallets'].map((label) => (
+                          <span
+                            key={label}
+                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-[10px] font-bold text-slate-600 dark:text-zinc-300"
+                          >
+                            {label}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed flex items-start gap-1.5">
+                        <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                        <span>
+                          {payuConfig.is_configured
+                            ? `You will be redirected to PayU India (${payuConfig.mode === 'live' ? 'Live' : 'Test'}) to complete payment. Your store is created and activated only after payment succeeds.`
+                            : 'PayU credentials not configured yet — choose 35-Day Free Trial or configure PayU in Super Admin.'}
+                        </span>
+                      </p>
                     </div>
                   )}
                 </div>
@@ -865,14 +870,24 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                 {loading ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Setting Up Store...</span>
+                    <span>
+                      {form.checkout_mode === 'pay_now' && (user?.role !== 'super_admin' || adminGatewayMode === 'payu')
+                        ? 'Redirecting to PayU...'
+                        : 'Setting Up Store...'}
+                    </span>
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-3.5 h-3.5" />
+                    {form.checkout_mode === 'pay_now' && (user?.role !== 'super_admin' || adminGatewayMode === 'payu') ? (
+                      <Lock className="w-3.5 h-3.5" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
                     <span>
                       {form.checkout_mode === 'pay_now'
-                        ? `Pay ${formatInr(checkoutTotal)} & Launch`
+                        ? (user?.role === 'super_admin' && adminGatewayMode === 'manual'
+                            ? `Mark Paid (${formatInr(checkoutTotal)}) & Launch`
+                            : `Proceed to Pay ${formatInr(checkoutTotal)}`)
                         : `Start ${TRIAL_DAYS}-Day Free Trial`}
                     </span>
                   </>

@@ -66,6 +66,7 @@ class ShopOnboardingService
             $trialDays = (int) ($plan->trial_days ?: Plan::DEFAULT_TRIAL_DAYS);
             $isPayNow = ($checkoutMode === 'pay_now');
             $isPayUCheckout = $isPayNow && (($data['payment_gateway'] ?? '') === 'payu');
+            $skipPaymentRecord = !empty($data['skip_payment_record']);
 
             if ($isPayNow && !$isPayUCheckout) {
                 $months = Plan::getCycleMonths($billingCycle);
@@ -125,7 +126,7 @@ class ShopOnboardingService
             ]);
 
             $payment = null;
-            if ($isPayNow) {
+            if ($isPayNow && !$skipPaymentRecord) {
                 $months = Plan::getCycleMonths($billingCycle);
                 $amountPaid = $plan->getCycleAmount($billingCycle);
                 $txRef = $isPayUCheckout
