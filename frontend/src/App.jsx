@@ -12,6 +12,7 @@ import StaffDashboard from './pages/StaffDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import SuperAdminDashboard from './pages/SuperAdminDashboard';
 import LoginPage from './pages/LoginPage';
+import LegalPage from './pages/LegalPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { getSubdomainSlug } from './utils/subdomain';
 
@@ -82,6 +83,11 @@ export default function App() {
 
               {/* Authentication Terminal */}
               <Route path="/login" element={<LoginPage />} />
+
+              {/* Legal & Meta App Verification Pages */}
+              <Route path="/privacy-policy" element={<LegalPage type="privacy" />} />
+              <Route path="/terms" element={<LegalPage type="terms" />} />
+              <Route path="/data-deletion" element={<LegalPage type="deletion" />} />
 
               {/* Fallback */}
               <Route path="*" element={<Navigate to="/" replace />} />
