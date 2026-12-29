@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\SoundboxWebhookController;
 use App\Http\Controllers\Api\StaffController;
 use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\SuperAdminController;
+use App\Http\Controllers\Api\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -49,6 +50,10 @@ Route::get('/payments/payu/status/{txnid}', [PayUController::class, 'getPaymentS
 
 // Soundbox Direct Sync Webhooks (Paytm, PhonePe, GPay, BharatPe, Bank UPI)
 Route::match(['get', 'post'], '/webhooks/soundbox/{provider?}', [SoundboxWebhookController::class, 'handle']);
+
+// Meta WhatsApp Cloud API Webhook (Verification & Delivery Status/Messages)
+Route::get('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'verify']);
+Route::post('/webhooks/whatsapp', [WhatsAppWebhookController::class, 'handle']);
 
 // Media Proxy (CORS-friendly media streamer for HTML5 Canvas cropping & manipulation)
 Route::get('/media-proxy', function (\Illuminate\Http\Request $request) {

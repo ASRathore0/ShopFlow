@@ -38,4 +38,8 @@ return [
         'frontend_url' => env('PAYU_FRONTEND_URL'),
     ],
 
+    'whatsapp' => [
+        'verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN', ''),
+    ],
+
 ];

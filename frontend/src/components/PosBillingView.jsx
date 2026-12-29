@@ -1148,8 +1148,14 @@ export default function PosBillingView({
 
       if (res && res.data) {
         let msg = res.message || (editingBill ? `Bill #${res.data.bill.bill_number} updated!` : 'Bill created successfully!');
-        if (res.data.whatsapp?.success) {
-          msg = `🧾 Bill #${res.data.bill.bill_number} generated & sent to customer WhatsApp!`;
+        const wa = res.data.whatsapp;
+        if (!editingBill && wa) {
+          if (wa.success) {
+            msg = `🧾 Bill #${res.data.bill.bill_number} generated & sent automatically to customer WhatsApp!`;
+          } else if (wa.fallback_url) {
+            window.open(wa.fallback_url, '_blank', 'noopener,noreferrer');
+            msg = `🧾 Bill #${res.data.bill.bill_number} generated! Opening WhatsApp to send bill...`;
+          }
         }
         showToast(msg);
         setEditingBill(null);
