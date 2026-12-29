@@ -231,6 +231,7 @@ export default function AdminDashboard() {
     announcement: '',
     exchange_policy: '7 Days Instant Showroom Exchange',
     auto_remove_bg: localStorage.getItem('ShopsFlow_auto_remove_bg') === 'true',
+    show_brand_field: localStorage.getItem('ShopsFlow_show_brand_field') !== 'false',
     social_links: {
       instagram: '',
       facebook: '',
@@ -298,6 +299,9 @@ export default function AdminDashboard() {
       auto_remove_bg: cps.auto_remove_bg !== undefined
         ? Boolean(cps.auto_remove_bg)
         : (localStorage.getItem('ShopsFlow_auto_remove_bg') === 'true'),
+      show_brand_field: cps.show_brand_field !== undefined
+        ? Boolean(cps.show_brand_field)
+        : (localStorage.getItem('ShopsFlow_show_brand_field') !== 'false'),
       social_links: {
         instagram: sl.instagram || '',
         facebook: sl.facebook || '',
@@ -1046,6 +1050,16 @@ export default function AdminDashboard() {
     });
   };
 
+  // Toggle Brand input visibility in Create/Edit Product modal
+  const toggleShowBrandField = () => {
+    setSettingsForm((prev) => {
+      const nextVal = !(prev.show_brand_field !== false);
+      localStorage.setItem('ShopsFlow_show_brand_field', String(nextVal));
+      showToast(`Brand field ${nextVal ? 'shown' : 'hidden'} in product form`);
+      return { ...prev, show_brand_field: nextVal };
+    });
+  };
+
   // 1-Click Manual Background Removal on any product thumbnail
   const handleManualRemoveBg = async (idx) => {
     const currentImg = prodForm.images[idx];
@@ -1358,7 +1372,7 @@ export default function AdminDashboard() {
 
       const payload = {
         name: prodForm.name,
-        brand: prodForm.brand,
+        brand: settingsForm.show_brand_field !== false ? prodForm.brand : (editingProduct ? editingProduct.brand : ''),
         model: prodForm.model,
         sku: prodForm.sku || undefined,
         price: parseFloat(prodForm.price),
@@ -1746,6 +1760,7 @@ export default function AdminDashboard() {
           announcement: settingsForm.announcement,
           exchange_policy: settingsForm.exchange_policy,
           auto_remove_bg: Boolean(settingsForm.auto_remove_bg),
+          show_brand_field: settingsForm.show_brand_field !== false,
           social_links: settingsForm.social_links,
           theme_preset: settingsForm.theme_preset || 'midnight_blue',
           header_style: settingsForm.header_style || 'hero_banner',
@@ -1759,6 +1774,7 @@ export default function AdminDashboard() {
       };
 
       localStorage.setItem('ShopsFlow_auto_remove_bg', String(settingsForm.auto_remove_bg));
+      localStorage.setItem('ShopsFlow_show_brand_field', String(settingsForm.show_brand_field !== false));
 
       const res = await adminService.updateShopSettings(payload);
       if (res && (res.status === 'success' || res.data)) {
@@ -4322,6 +4338,35 @@ export default function AdminDashboard() {
                           <span>{settingsForm.auto_remove_bg ? 'Auto AI Cutout: Enabled' : 'Auto AI Cutout: Disabled'}</span>
                         </button>
                       </div>
+
+                      {/* General Product Form Setting: Show / Hide Brand Input */}
+                      <div className="p-6 rounded-3xl bg-white dark:bg-[#121215] border border-slate-200/80 dark:border-zinc-800 shadow-xl shadow-slate-200/50 dark:shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                              <Tag className="w-3.5 h-3.5" />
+                            </div>
+                            <h4 className="font-extrabold text-sm text-slate-900 dark:text-white">
+                              Product Form: Brand Name Field
+                            </h4>
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">
+                            Show or hide the Brand Name input box when creating or editing products. Click Save Changes to sync across all devices.
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={toggleShowBrandField}
+                          className={`shrink-0 py-2.5 px-4 rounded-2xl font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${settingsForm.show_brand_field !== false
+                              ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-600/20'
+                              : 'bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-700 border border-slate-200 dark:border-zinc-700'
+                            }`}
+                        >
+                          <span className={`w-2 h-2 rounded-full ${settingsForm.show_brand_field !== false ? 'bg-white' : 'bg-slate-400'}`} />
+                          <span>{settingsForm.show_brand_field !== false ? 'Brand Field: Shown' : 'Brand Field: Hidden'}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -5396,19 +5441,21 @@ export default function AdminDashboard() {
               </div>
 
               {/* Brand & Category */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                    Brand
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Sony, Apple, Samsung"
-                    value={prodForm.brand}
-                    onChange={(e) => setProdForm({ ...prodForm, brand: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
-                </div>
+              <div className={`grid grid-cols-1 ${settingsForm.show_brand_field !== false ? 'sm:grid-cols-2' : ''} gap-3`}>
+                {settingsForm.show_brand_field !== false && (
+                  <div>
+                    <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
+                      Brand
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Sony, Apple, Samsung"
+                      value={prodForm.brand}
+                      onChange={(e) => setProdForm({ ...prodForm, brand: e.target.value })}
+                      className="w-full bg-slate-50 dark:bg-zinc-900 text-slate-900 dark:text-white p-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs mt-1 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
+                  </div>
+                )}
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-bold text-slate-700 dark:text-zinc-300">
