@@ -56,6 +56,10 @@ export default function SuperAdminDashboard() {
   const [whatsAppShop, setWhatsAppShop] = useState(null);
   const [showPayUModal, setShowPayUModal] = useState(false);
   const [showCouponsModal, setShowCouponsModal] = useState(false);
+  const [showDemoUrlModal, setShowDemoUrlModal] = useState(false);
+  const [liveDemoUrl, setLiveDemoUrl] = useState('/shop/abc-electronics');
+  const [demoUrlInput, setDemoUrlInput] = useState('/shop/abc-electronics');
+  const [savingDemoUrl, setSavingDemoUrl] = useState(false);
 
   // Toast
   const [toast, setToast] = useState(null);
@@ -74,14 +78,19 @@ export default function SuperAdminDashboard() {
     if (isManual) setRefreshing(true);
     else setLoading(true);
     try {
-      const [dashRes, shopsRes, plansRes] = await Promise.all([
+      const [dashRes, shopsRes, plansRes, demoRes] = await Promise.all([
         superAdminService.getDashboard(),
         superAdminService.getShops(),
         superAdminService.getPlans(),
+        superAdminService.getLiveDemoUrl().catch(() => null),
       ]);
       if (dashRes?.data) setData(dashRes.data);
       if (shopsRes?.data) setShops(shopsRes.data || []);
       if (plansRes?.data) setPlans(plansRes.data || []);
+      if (demoRes?.data?.live_demo_url) {
+        setLiveDemoUrl(demoRes.data.live_demo_url);
+        setDemoUrlInput(demoRes.data.live_demo_url);
+      }
     } catch (err) {
       console.error(err);
       showToast('Failed to load super admin data', 'error');
@@ -641,6 +650,26 @@ export default function SuperAdminDashboard() {
                           </div>
                           <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 shrink-0" />
                         </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDemoUrlInput(liveDemoUrl);
+                            setShowDemoUrlModal(true);
+                          }}
+                          className="w-full p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 dark:bg-zinc-900/70 dark:hover:bg-indigo-950/30 border border-slate-200/70 dark:border-zinc-800 hover:border-indigo-300 dark:hover:border-indigo-800 flex items-center justify-between gap-3 transition-all cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                              <ExternalLink className="w-4 h-4" />
+                            </div>
+                            <div className="text-left min-w-0">
+                              <div className="text-xs font-extrabold text-slate-900 dark:text-white">Hero Live Demo URL</div>
+                              <div className="text-[10px] text-slate-500 dark:text-zinc-400 truncate font-mono">{liveDemoUrl}</div>
+                            </div>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 shrink-0" />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -1148,6 +1177,100 @@ export default function SuperAdminDashboard() {
         onClose={() => setShowCouponsModal(false)}
         onNotify={(msg, type = 'success') => showToast(msg, type)}
       />
+
+      {/* Marketing Hero Live Demo URL Modal */}
+      {showDemoUrlModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 dark:bg-black/85 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#121215] border border-slate-200 dark:border-zinc-800 shadow-2xl p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  Hero Live Demo URL
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                  Choose which store or URL opens when visitors click &ldquo;Live Demo&rdquo; on the marketing site.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDemoUrlModal(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block mb-1">
+                  Quick Pick an Onboarded Store
+                </label>
+                <select
+                  value={shops.some((s) => `/shop/${s.slug}` === demoUrlInput) ? demoUrlInput : ''}
+                  onChange={(e) => {
+                    if (e.target.value) setDemoUrlInput(e.target.value);
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-xs font-semibold text-slate-900 dark:text-white"
+                >
+                  <option value="">-- Select a store (optional) --</option>
+                  {shops.map((s) => (
+                    <option key={s.id} value={`/shop/${s.slug}`}>
+                      {s.name} (/shop/{s.slug})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 dark:text-zinc-300 block mb-1">
+                  Demo URL or Path *
+                </label>
+                <input
+                  type="text"
+                  value={demoUrlInput}
+                  onChange={(e) => setDemoUrlInput(e.target.value)}
+                  placeholder="/shop/abc-electronics or https://..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-xs font-mono text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setShowDemoUrlModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-xs font-bold text-slate-700 dark:text-zinc-300 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingDemoUrl || !demoUrlInput.trim()}
+                onClick={async () => {
+                  setSavingDemoUrl(true);
+                  try {
+                    const res = await superAdminService.updateLiveDemoUrl(demoUrlInput.trim());
+                    if (res?.data?.live_demo_url) {
+                      setLiveDemoUrl(res.data.live_demo_url);
+                      setDemoUrlInput(res.data.live_demo_url);
+                    }
+                    showToast(res?.message || 'Hero Live Demo URL updated!');
+                    setShowDemoUrlModal(false);
+                  } catch (err) {
+                    showToast(err?.response?.data?.message || 'Failed to update demo URL', 'error');
+                  } finally {
+                    setSavingDemoUrl(false);
+                  }
+                }}
+                className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {savingDemoUrl ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                <span>Save URL</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Crisp Non-Bouncing Feedback Toast */}
       {toast && (

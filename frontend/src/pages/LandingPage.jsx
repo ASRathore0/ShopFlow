@@ -53,13 +53,18 @@ export default function LandingPage() {
   const [selectedCycle, setSelectedCycle] = useState('3_months');
   const [showcaseShops, setShowcaseShops] = useState([]);
   const [activeShowcaseShopId, setActiveShowcaseShopId] = useState(null);
+  const [liveDemoUrl, setLiveDemoUrl] = useState('/shop/abc-electronics');
 
   useEffect(() => {
     let active = true;
     api.get('/public/showcase-shops')
       .then((res) => {
-        if (active && Array.isArray(res?.data?.data)) {
+        if (!active) return;
+        if (Array.isArray(res?.data?.data)) {
           setShowcaseShops(res.data.data);
+        }
+        if (res?.data?.live_demo_url) {
+          setLiveDemoUrl(res.data.live_demo_url);
         }
       })
       .catch(() => {});
@@ -137,13 +142,25 @@ export default function LandingPage() {
                 <span>Start Free Trial</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
-              <Link
-                to="/shop/abc-electronics"
-                className="px-5 py-3 sm:px-6 sm:py-3.5 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md text-white border border-white/25 font-bold text-xs sm:text-sm transition-all inline-flex items-center gap-2 whitespace-nowrap"
-              >
-                <QrCode className="w-4 h-4 text-emerald-300" />
-                <span>Live Demo</span>
-              </Link>
+              {/^https?:\/\//i.test(liveDemoUrl) ? (
+                <a
+                  href={liveDemoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-5 py-3 sm:px-6 sm:py-3.5 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md text-white border border-white/25 font-bold text-xs sm:text-sm transition-all inline-flex items-center gap-2 whitespace-nowrap"
+                >
+                  <QrCode className="w-4 h-4 text-emerald-300" />
+                  <span>Live Demo</span>
+                </a>
+              ) : (
+                <Link
+                  to={liveDemoUrl}
+                  className="px-5 py-3 sm:px-6 sm:py-3.5 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md text-white border border-white/25 font-bold text-xs sm:text-sm transition-all inline-flex items-center gap-2 whitespace-nowrap"
+                >
+                  <QrCode className="w-4 h-4 text-emerald-300" />
+                  <span>Live Demo</span>
+                </Link>
+              )}
             </div>
 
             <p className="mt-4 text-[11px] font-medium text-white/65 tracking-wide">

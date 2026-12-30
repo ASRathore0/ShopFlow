@@ -111,4 +111,12 @@ export const superAdminService = {
     const res = await api.delete(`/super-admin/coupons/${id}`);
     return res.data;
   },
+  getLiveDemoUrl: async () => {
+    const res = await api.get('/super-admin/settings/live-demo');
+    return res.data;
+  },
+  updateLiveDemoUrl: async (live_demo_url) => {
+    const res = await api.put('/super-admin/settings/live-demo', { live_demo_url });
+    return res.data;
+  },
 };

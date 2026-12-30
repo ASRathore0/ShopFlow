@@ -457,6 +457,46 @@ class SuperAdminController extends Controller
         ]);
     }
 
+    public function getLiveDemoUrl(Request $request)
+    {
+        $this->ensureSuperAdmin($request);
+
+        $url = \App\Models\Setting::whereNull('shop_id')
+            ->where('group', 'marketing')
+            ->where('key', 'live_demo_url')
+            ->value('value') ?: '/shop/abc-electronics';
+
+        return response()->json([
+            'status' => 'success',
+            'data' => ['live_demo_url' => $url],
+        ]);
+    }
+
+    public function updateLiveDemoUrl(Request $request)
+    {
+        $this->ensureSuperAdmin($request);
+
+        $validated = $request->validate([
+            'live_demo_url' => 'required|string|max:500',
+        ]);
+
+        $raw = trim($validated['live_demo_url']);
+        if (!str_starts_with($raw, '/') && !preg_match('#^https?://#i', $raw)) {
+            $raw = '/shop/' . ltrim($raw, '/');
+        }
+
+        \App\Models\Setting::updateOrCreate(
+            ['shop_id' => null, 'key' => 'live_demo_url'],
+            ['value' => $raw, 'group' => 'marketing']
+        );
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Hero Live Demo URL updated successfully!',
+            'data' => ['live_demo_url' => $raw],
+        ]);
+    }
+
     public function testWhatsAppConfig(Request $request, $id, \App\Services\WhatsAppBillService $waService)
     {
         $this->ensureSuperAdmin($request);

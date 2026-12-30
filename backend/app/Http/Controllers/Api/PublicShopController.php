@@ -44,9 +44,15 @@ class PublicShopController extends Controller
             ->limit(24)
             ->get(['id', 'name', 'slug', 'logo_url', 'shop_type']);
 
+        $liveDemoUrl = \App\Models\Setting::whereNull('shop_id')
+            ->where('group', 'marketing')
+            ->where('key', 'live_demo_url')
+            ->value('value') ?: '/shop/abc-electronics';
+
         return response()->json([
             'status' => 'success',
             'data' => $shops,
+            'live_demo_url' => $liveDemoUrl,
         ]);
     }
 

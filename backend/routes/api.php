@@ -288,6 +288,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/coupons/{id}', [CouponController::class, 'update']);
         Route::post('/coupons/{id}/toggle', [CouponController::class, 'toggle']);
         Route::delete('/coupons/{id}', [CouponController::class, 'destroy']);
+
+        // Marketing Hero Live Demo URL
+        Route::get('/settings/live-demo', [SuperAdminController::class, 'getLiveDemoUrl']);
+        Route::put('/settings/live-demo', [SuperAdminController::class, 'updateLiveDemoUrl']);
         Route::put('/shops/{id}/toggle-soundbox', [SuperAdminController::class, 'toggleShopSoundbox']);
         Route::delete('/shops/{id}', [SuperAdminController::class, 'deleteShop']);
         Route::get('/shops/{id}/credentials', [SuperAdminController::class, 'getShopCredentials']);
