@@ -48,6 +48,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
   const [copied, setCopied] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [payuConfig, setPayuConfig] = useState({ is_configured: false, mode: 'test' });
+  const [adminSkipPayment, setAdminSkipPayment] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError] = useState('');
@@ -62,6 +63,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
       setCreatedResult(null);
       setCopied(false);
       setShowPassword(false);
+      setAdminSkipPayment(false);
       setCouponInput('');
       setAppliedCoupon(null);
       setCouponError('');
@@ -157,7 +159,8 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
     setError('');
     setLoading(true);
 
-    const usePayU = form.checkout_mode === 'pay_now';
+    const skipPayment = user?.role === 'super_admin' && form.checkout_mode === 'pay_now' && adminSkipPayment;
+    const usePayU = form.checkout_mode === 'pay_now' && !skipPayment;
     if (usePayU && !payuConfig.is_configured) {
       setError('PayU payment gateway is not configured yet. Please select the 35-Day Free Trial to launch right away.');
       setLoading(false);
@@ -175,8 +178,9 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
       plan_slug: form.plan_slug || 'growth',
       checkout_mode: form.checkout_mode || 'trial',
       billing_cycle: form.billing_cycle || '3_months',
-      payment_method: form.checkout_mode === 'pay_now' ? form.payment_method : undefined,
+      payment_method: form.checkout_mode === 'pay_now' && !skipPayment ? form.payment_method : undefined,
       payment_gateway: usePayU ? 'payu' : 'manual',
+      skip_payment: skipPayment || undefined,
       frontend_origin: usePayU ? window.location.origin : undefined,
       coupon_code: (usePayU && appliedCoupon && appliedCoupon.plan_slug === form.plan_slug && appliedCoupon.billing_cycle === form.billing_cycle)
         ? appliedCoupon.code
@@ -778,8 +782,33 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                 })()}
               </div>
 
+              {/* Super Admin Only: Option to Onboard Without Payment */}
+              {user?.role === 'super_admin' && form.checkout_mode === 'pay_now' && (
+                <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 cursor-pointer transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={adminSkipPayment}
+                    onChange={(e) => setAdminSkipPayment(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-extrabold text-amber-900 dark:text-amber-200">
+                        Onboard without payment
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                        Super Admin
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-0.5 leading-relaxed">
+                      Skip PayU checkout and activate this store immediately on the selected <strong>{selectedPlanObj.name} ({selectedCycleMeta.label})</strong> plan with no payment recorded.
+                    </p>
+                  </div>
+                </label>
+              )}
+
               {/* Clean Checkout Section when paying upfront */}
-              {form.checkout_mode === 'pay_now' && (
+              {form.checkout_mode === 'pay_now' && !(user?.role === 'super_admin' && adminSkipPayment) && (
                 <div className="rounded-2xl bg-slate-50/90 dark:bg-zinc-900/90 border border-slate-200 dark:border-zinc-800 p-4 space-y-3.5">
                   <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/80 dark:border-zinc-800">
                     <div className="flex items-center gap-2">
@@ -902,7 +931,11 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                 <div className="flex justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-zinc-800">
                   <span className="text-slate-500 dark:text-zinc-400">Activation</span>
                   <strong className="text-slate-900 dark:text-white text-right">
-                    {selectedPlanObj.name} &middot; {form.checkout_mode === 'trial' ? `${TRIAL_DAYS}-Day Free Trial` : `${selectedCycleMeta.label} (${formatInr(checkoutTotal)})`}
+                    {selectedPlanObj.name} &middot; {form.checkout_mode === 'trial'
+                      ? `${TRIAL_DAYS}-Day Free Trial`
+                      : (user?.role === 'super_admin' && adminSkipPayment
+                          ? `${selectedCycleMeta.label} (No payment)`
+                          : `${selectedCycleMeta.label} (${formatInr(checkoutTotal)})`)}
                   </strong>
                 </div>
               </div>
@@ -1092,21 +1125,23 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>
-                      {form.checkout_mode === 'pay_now'
+                      {form.checkout_mode === 'pay_now' && !(user?.role === 'super_admin' && adminSkipPayment)
                         ? 'Redirecting to PayU...'
                         : 'Setting Up Store...'}
                     </span>
                   </>
                 ) : (
                   <>
-                    {form.checkout_mode === 'pay_now' ? (
+                    {form.checkout_mode === 'pay_now' && !(user?.role === 'super_admin' && adminSkipPayment) ? (
                       <Lock className="w-3.5 h-3.5" />
                     ) : (
                       <Sparkles className="w-3.5 h-3.5" />
                     )}
                     <span>
                       {form.checkout_mode === 'pay_now'
-                        ? `Proceed to Pay ${formatInr(checkoutTotal)}`
+                        ? (user?.role === 'super_admin' && adminSkipPayment
+                            ? 'Onboard Store (No Payment)'
+                            : `Proceed to Pay ${formatInr(checkoutTotal)}`)
                         : `Start ${TRIAL_DAYS}-Day Free Trial`}
                     </span>
                   </>

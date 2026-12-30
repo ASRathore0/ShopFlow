@@ -121,12 +121,14 @@ class SuperAdminController extends Controller
             'billing_cycle' => 'nullable|string|in:3_months,6_months,1_year',
             'payment_method' => 'nullable|string|in:upi,card,netbanking,payu',
             'payment_gateway' => 'nullable|string|in:payu,manual',
+            'skip_payment' => 'nullable|boolean',
             'frontend_origin' => 'nullable|string|max:255',
             'coupon_code' => 'nullable|string|max:50',
             'transaction_reference' => 'nullable|string|max:120',
         ]);
 
-        $usePayU = ($request->checkout_mode === 'pay_now' && $request->payment_gateway === 'payu');
+        $skipPayment = $request->boolean('skip_payment');
+        $usePayU = (!$skipPayment && $request->checkout_mode === 'pay_now' && $request->payment_gateway === 'payu');
         if ($usePayU) {
             $creds = $payUService->getCredentials();
             if (!$creds['is_configured']) {
@@ -170,6 +172,7 @@ class SuperAdminController extends Controller
             'billing_cycle' => $request->billing_cycle ?: '3_months',
             'payment_method' => $request->payment_method ?: 'upi',
             'payment_gateway' => $usePayU ? 'payu' : 'manual',
+            'skip_payment_record' => $skipPayment,
             'frontend_origin' => rtrim($frontendOrigin, '/'),
             'coupon_code' => $request->coupon_code,
             'transaction_reference' => $request->transaction_reference,

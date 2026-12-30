@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Sparkles, ShieldCheck, Check, CreditCard, Smartphone, Landmark,
   Clock, Calendar, Receipt, Loader2, RefreshCw, ArrowUpRight, CheckCircle2,
@@ -29,6 +29,15 @@ export default function SubscriptionBillingTab({ showToast, onSubscriptionUpdate
   const [paymentMethod, setPaymentMethod] = useState('upi');
   const [verifyingTxn, setVerifyingTxn] = useState('');
 
+  const onSubUpdatedRef = useRef(onSubscriptionUpdated);
+  const showToastRef = useRef(showToast);
+  useEffect(() => {
+    onSubUpdatedRef.current = onSubscriptionUpdated;
+  }, [onSubscriptionUpdated]);
+  useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
+
   const fetchSubscription = useCallback(async () => {
     setLoading(true);
     try {
@@ -49,14 +58,14 @@ export default function SubscriptionBillingTab({ showToast, onSubscriptionUpdate
           setSelectedCycle(data.subscription.billing_cycle);
         }
         setPayments(Array.isArray(data.payments) ? data.payments : []);
-        onSubscriptionUpdated?.(data);
+        onSubUpdatedRef.current?.(data);
       }
     } catch (err) {
-      showToast?.(err?.response?.data?.message || 'Failed to load subscription billing details.', 'error');
+      showToastRef.current?.(err?.response?.data?.message || 'Failed to load subscription billing details.', 'error');
     } finally {
       setLoading(false);
     }
-  }, [onSubscriptionUpdated, showToast]);
+  }, []);
 
   useEffect(() => {
     fetchSubscription();
