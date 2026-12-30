@@ -102,6 +102,7 @@ Route::get('/media-proxy', function (\Illuminate\Http\Request $request) {
 });
 
 // Public Customer Shop Routes
+Route::get('/public/showcase-shops', [PublicShopController::class, 'showcaseShops']);
 Route::get('/shops', [PublicShopController::class, 'listShops']);
 Route::get('/shops/{slug}', [PublicShopController::class, 'showShop']);
 Route::get('/shops/{slug}/categories', [PublicShopController::class, 'getCategories']);

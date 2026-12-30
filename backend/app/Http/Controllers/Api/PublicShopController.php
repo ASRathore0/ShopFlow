@@ -34,6 +34,22 @@ class PublicShopController extends Controller
         ]);
     }
 
+    /**
+     * Public showcase for marketing page: exposes ONLY shop name, slug, logo, and category.
+     */
+    public function showcaseShops()
+    {
+        $shops = Shop::where('is_active', true)
+            ->orderByDesc('created_at')
+            ->limit(24)
+            ->get(['id', 'name', 'slug', 'logo_url', 'shop_type']);
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $shops,
+        ]);
+    }
+
     public function showShop(Request $request, $slug)
     {
         $shop = Shop::where('slug', $slug)->where('is_active', true)->firstOrFail();
