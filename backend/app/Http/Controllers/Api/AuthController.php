@@ -105,7 +105,14 @@ class AuthController extends Controller
             }
             $payload['frontend_origin'] = rtrim($origin, '/');
             $callbackUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/api/payments/payu/callback';
-            $deferred = $payUService->initiateDeferredOnboarding($payload, $callbackUrl);
+            try {
+                $deferred = $payUService->initiateDeferredOnboarding($payload, $callbackUrl);
+            } catch (\InvalidArgumentException $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
 
             return response()->json([
                 'status' => 'success',

@@ -1,8 +1,16 @@
 import axios from 'axios';
 
 const getApiBaseUrl = () => {
-  if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL;
+  const envUrl = import.meta.env.VITE_API_URL;
+  if (envUrl) {
+    // If opened on a mobile device via LAN IP (e.g. 10.72.6.239:5173), rewrite localhost -> current hostname
+    if (typeof window !== 'undefined') {
+      const host = window.location.hostname;
+      if (host && host !== 'localhost' && host !== '127.0.0.1' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(envUrl)) {
+        return envUrl.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, `$1${host}`);
+      }
+    }
+    return envUrl;
   }
   if (typeof window !== 'undefined') {
     // Development mode (Vite dev server usually runs on port 5173)

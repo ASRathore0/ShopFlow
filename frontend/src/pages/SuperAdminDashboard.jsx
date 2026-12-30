@@ -5,7 +5,7 @@ import {
   Plus, Search, ArrowRight, BarChart3, AlertCircle, Building, Layers,
   ExternalLink, Filter, X, Sun, Moon, LogOut, Package, RefreshCw,
   Edit3, Trash2, Zap, KeyRound, Power, Check, MoreVertical, Sparkles, AlertTriangle,
-  Receipt, MessageSquare, Volume2, CreditCard
+  Receipt, MessageSquare, Volume2, CreditCard, Tag
 } from 'lucide-react';
 import { superAdminService } from '../services/superAdminService';
 import { useAuth } from '../context/AuthContext';
@@ -18,6 +18,7 @@ import DeleteShopModal from '../components/DeleteShopModal';
 import ResetOwnerPasswordModal from '../components/ResetOwnerPasswordModal';
 import ManageWhatsAppConfigModal from '../components/ManageWhatsAppConfigModal';
 import ManagePayUGatewayModal from '../components/ManagePayUGatewayModal';
+import ManageCouponsModal from '../components/ManageCouponsModal';
 
 export default function SuperAdminDashboard() {
   const { user, switchShop, logout } = useAuth();
@@ -45,6 +46,7 @@ export default function SuperAdminDashboard() {
   const [resetPassShop, setResetPassShop] = useState(null);
   const [whatsAppShop, setWhatsAppShop] = useState(null);
   const [showPayUModal, setShowPayUModal] = useState(false);
+  const [showCouponsModal, setShowCouponsModal] = useState(false);
 
   // Toast notification
   const [toast, setToast] = useState(null);
@@ -292,6 +294,15 @@ export default function SuperAdminDashboard() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setShowCouponsModal(true)}
+                className="py-2.5 px-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md shadow-violet-600/20 transition-all active:scale-95 cursor-pointer"
+              >
+                <Tag className="w-4 h-4" />
+                <span>Coupons</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setShowPayUModal(true)}
@@ -838,6 +849,13 @@ export default function SuperAdminDashboard() {
         isOpen={showPayUModal}
         onClose={() => setShowPayUModal(false)}
         onSaved={(msg) => showToast(msg || 'PayU gateway updated!')}
+      />
+
+      {/* Subscription Coupons Manager Modal */}
+      <ManageCouponsModal
+        isOpen={showCouponsModal}
+        onClose={() => setShowCouponsModal(false)}
+        onNotify={(msg, type = 'success') => showToast(msg, type)}
       />
 
       {/* Floating Feedback Toast */}

@@ -91,4 +91,24 @@ export const superAdminService = {
     const res = await api.post('/super-admin/payment-gateway/payu/test', data);
     return res.data;
   },
+  getCoupons: async () => {
+    const res = await api.get('/super-admin/coupons');
+    return res.data;
+  },
+  createCoupon: async (data) => {
+    const res = await api.post('/super-admin/coupons', data);
+    return res.data;
+  },
+  updateCoupon: async (id, data) => {
+    const res = await api.put(`/super-admin/coupons/${id}`, data);
+    return res.data;
+  },
+  toggleCoupon: async (id) => {
+    const res = await api.post(`/super-admin/coupons/${id}/toggle`);
+    return res.data;
+  },
+  deleteCoupon: async (id) => {
+    const res = await api.delete(`/super-admin/coupons/${id}`);
+    return res.data;
+  },
 };

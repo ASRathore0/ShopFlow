@@ -122,6 +122,7 @@ class SuperAdminController extends Controller
             'payment_method' => 'nullable|string|in:upi,card,netbanking,payu',
             'payment_gateway' => 'nullable|string|in:payu,manual',
             'frontend_origin' => 'nullable|string|max:255',
+            'coupon_code' => 'nullable|string|max:50',
             'transaction_reference' => 'nullable|string|max:120',
         ]);
 
@@ -170,12 +171,20 @@ class SuperAdminController extends Controller
             'payment_method' => $request->payment_method ?: 'upi',
             'payment_gateway' => $usePayU ? 'payu' : 'manual',
             'frontend_origin' => rtrim($frontendOrigin, '/'),
+            'coupon_code' => $request->coupon_code,
             'transaction_reference' => $request->transaction_reference,
         ];
 
         if ($usePayU) {
             $callbackUrl = rtrim($request->getSchemeAndHttpHost(), '/') . '/api/payments/payu/callback';
-            $deferred = $payUService->initiateDeferredOnboarding($data, $callbackUrl);
+            try {
+                $deferred = $payUService->initiateDeferredOnboarding($data, $callbackUrl);
+            } catch (\InvalidArgumentException $e) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
 
             return response()->json([
                 'status' => 'success',

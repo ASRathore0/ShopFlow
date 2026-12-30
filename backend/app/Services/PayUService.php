@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Coupon;
 use App\Models\Payment;
 use App\Models\Plan;
 use App\Models\Setting;
@@ -245,7 +246,29 @@ class PayUService
             ? $data['billing_cycle']
             : '3_months';
         $months = Plan::getCycleMonths($billingCycle);
-        $amount = $plan->getCycleAmount($billingCycle);
+        $originalAmount = (float) $plan->getCycleAmount($billingCycle);
+        $amount = $originalAmount;
+        $couponMeta = null;
+
+        if (!empty($data['coupon_code'])) {
+            $couponCode = strtoupper(trim((string) $data['coupon_code']));
+            $coupon = Coupon::where('code', $couponCode)->first();
+            if (!$coupon) {
+                throw new \InvalidArgumentException("Invalid coupon code '{$couponCode}'.");
+            }
+            $eval = $coupon->evaluate($originalAmount, $plan->slug, $billingCycle);
+            if (!$eval['valid']) {
+                throw new \InvalidArgumentException($eval['message']);
+            }
+            $amount = $eval['final_amount'];
+            $couponMeta = [
+                'coupon_id' => $coupon->id,
+                'coupon_code' => $coupon->code,
+                'original_amount' => $eval['original_amount'],
+                'discount_amount' => $eval['discount_amount'],
+            ];
+        }
+
         $txRef = 'SFPU' . strtoupper(\Illuminate\Support\Str::random(12));
 
         $shopName = trim((string) ($data['shop_name'] ?? $data['name'] ?? 'My Retail Store'));
@@ -284,12 +307,13 @@ class PayUService
             'duration_months' => $months,
             'transaction_reference' => $txRef,
             'notes' => "{$plan->name} Plan - " . Plan::getCycleLabel($billingCycle) . " (PayU Onboarding: {$shopName})",
-            'gateway_payload' => [
+            'gateway_payload' => array_filter([
                 'frontend_origin' => $data['frontend_origin'] ?? null,
                 'payu_mode' => $creds['mode'],
                 'is_deferred_onboarding' => true,
                 'onboarding_data' => $onboardingData,
-            ],
+                'coupon' => $couponMeta,
+            ], fn ($v) => $v !== null),
         ]);
 
         $checkout = $this->buildCheckoutSession(
@@ -473,6 +497,11 @@ class PayUService
                     'failure_reason' => null,
                     'gateway_payload' => $payload,
                 ]);
+
+                // Atomically increment coupon usage ONLY after confirmed payment success
+                if (!empty($payload['coupon']['coupon_id'])) {
+                    Coupon::where('id', (int) $payload['coupon']['coupon_id'])->increment('used_count');
+                }
 
                 return [
                     'payment' => $locked->fresh('plan'),

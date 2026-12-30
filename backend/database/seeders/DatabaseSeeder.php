@@ -54,65 +54,73 @@ class DatabaseSeeder extends Seeder
         }
 
         // 2. Plans (Base monthly rate shown; checkout strictly 3 months / 6 months / 1 year + 35-day trial)
-        $starterPlan = Plan::create([
-            'name' => 'Starter',
-            'slug' => 'starter',
-            'price' => 499.00,
-            'price_3_months' => 1399.00,
-            'price_6_months' => 2599.00,
-            'price_1_year' => 4999.00,
-            'trial_days' => 35,
-            'billing_period' => '3_months',
-            'max_employees' => 3,
-            'max_products' => 500,
-            'features' => ['Up to 3 staff members', 'Store entrance QR generator', 'Customer digital catalog & search', 'Physical shelf breadcrumbs', 'POS Counter Billing & Receipts', '35-day free full-feature trial'],
-            'is_active' => true,
-        ]);
+        $starterPlan = Plan::updateOrCreate(
+            ['slug' => 'starter'],
+            [
+                'name' => 'Starter',
+                'price' => 499.00,
+                'price_3_months' => 1399.00,
+                'price_6_months' => 2599.00,
+                'price_1_year' => 4999.00,
+                'trial_days' => 35,
+                'billing_period' => '3_months',
+                'max_employees' => 3,
+                'max_products' => 500,
+                'features' => ['Up to 3 staff members', 'Store entrance QR generator', 'Customer digital catalog & search', 'Physical shelf breadcrumbs', 'POS Counter Billing & Receipts', '35-day free full-feature trial'],
+                'is_active' => true,
+            ]
+        );
 
-        $growthPlan = Plan::create([
-            'name' => 'Growth',
-            'slug' => 'growth',
-            'price' => 799.00,
-            'price_3_months' => 2199.00,
-            'price_6_months' => 4199.00,
-            'price_1_year' => 7999.00,
-            'trial_days' => 35,
-            'billing_period' => '3_months',
-            'max_employees' => 8,
-            'max_products' => 2500,
-            'features' => ['Up to 8 staff members', 'Interactive 2D store layout map', 'Auto request dispatching', 'UPI Soundbox Multi-Account Sync', 'WhatsApp Bill & Due Reminders', '35-day free full-feature trial'],
-            'is_active' => true,
-        ]);
+        $growthPlan = Plan::updateOrCreate(
+            ['slug' => 'growth'],
+            [
+                'name' => 'Growth',
+                'price' => 799.00,
+                'price_3_months' => 2199.00,
+                'price_6_months' => 4199.00,
+                'price_1_year' => 7999.00,
+                'trial_days' => 35,
+                'billing_period' => '3_months',
+                'max_employees' => 8,
+                'max_products' => 2500,
+                'features' => ['Up to 8 staff members', 'Interactive 2D store layout map', 'Auto request dispatching', 'UPI Soundbox Multi-Account Sync', 'WhatsApp Bill & Due Reminders', '35-day free full-feature trial'],
+                'is_active' => true,
+            ]
+        );
 
-        $businessPlan = Plan::create([
-            'name' => 'Business',
-            'slug' => 'business',
-            'price' => 1599.00,
-            'price_3_months' => 4399.00,
-            'price_6_months' => 8399.00,
-            'price_1_year' => 15999.00,
-            'trial_days' => 35,
-            'billing_period' => '3_months',
-            'max_employees' => 25,
-            'max_products' => 15000,
-            'features' => ['Up to 25 staff members', 'Multi-floor department layout', 'Automated inventory & demand loss', 'WhatsApp Meta/Twilio API Integration', 'Priority onboarding & support', '35-day free full-feature trial'],
-            'is_active' => true,
-        ]);
+        $businessPlan = Plan::updateOrCreate(
+            ['slug' => 'business'],
+            [
+                'name' => 'Business',
+                'price' => 1599.00,
+                'price_3_months' => 4399.00,
+                'price_6_months' => 8399.00,
+                'price_1_year' => 15999.00,
+                'trial_days' => 35,
+                'billing_period' => '3_months',
+                'max_employees' => 25,
+                'max_products' => 15000,
+                'features' => ['Up to 25 staff members', 'Multi-floor department layout', 'Automated inventory & demand loss', 'WhatsApp Meta/Twilio API Integration', 'Priority onboarding & support', '35-day free full-feature trial'],
+                'is_active' => true,
+            ]
+        );
 
-        $enterprisePlan = Plan::create([
-            'name' => 'Enterprise',
-            'slug' => 'enterprise',
-            'price' => 2999.00,
-            'price_3_months' => 8299.00,
-            'price_6_months' => 15999.00,
-            'price_1_year' => 29999.00,
-            'trial_days' => 35,
-            'billing_period' => '3_months',
-            'max_employees' => 200,
-            'max_products' => 50000,
-            'features' => ['Unlimited staff & multi-branch', 'Dedicated account manager', 'Custom ERP & API webhooks', 'SLA guarantee & custom branding', '35-day free full-feature trial'],
-            'is_active' => true,
-        ]);
+        $enterprisePlan = Plan::updateOrCreate(
+            ['slug' => 'enterprise'],
+            [
+                'name' => 'Enterprise',
+                'price' => 2999.00,
+                'price_3_months' => 8299.00,
+                'price_6_months' => 15999.00,
+                'price_1_year' => 29999.00,
+                'trial_days' => 35,
+                'billing_period' => '3_months',
+                'max_employees' => 200,
+                'max_products' => 50000,
+                'features' => ['Unlimited staff & multi-branch', 'Dedicated account manager', 'Custom ERP & API webhooks', 'SLA guarantee & custom branding', '35-day free full-feature trial'],
+                'is_active' => true,
+            ]
+        );
 
         // 3. Subscriptions
         $sub = Subscription::create([

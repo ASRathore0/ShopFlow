@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\AdminRequestController;
 use App\Http\Controllers\Api\AdminShopController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BillingController;
+use App\Http\Controllers\Api\CouponController;
 use App\Http\Controllers\Api\PayUController;
 use App\Http\Controllers\Api\PublicShopController;
 use App\Http\Controllers\Api\SoundboxController;
@@ -40,6 +41,7 @@ Route::post('/staff/login', [AuthController::class, 'staffLogin']);
 
 // Open Shop Onboarding & Public Plans (Allows any shop owner to onboard without super admin requirement)
 Route::get('/plans', [SubscriptionController::class, 'publicPlans']);
+Route::post('/coupons/validate', [CouponController::class, 'validateCode']);
 Route::post('/onboard', [AuthController::class, 'publicOnboard']);
 Route::post('/auth/register-shop', [AuthController::class, 'publicOnboard']);
 
@@ -278,6 +280,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/shops/{id}/plan', [SuperAdminController::class, 'updatePlan']);
         Route::put('/shops/{id}/toggle-status', [SuperAdminController::class, 'toggleShopStatus']);
         Route::put('/shops/{id}/toggle-billing', [SuperAdminController::class, 'toggleShopBilling']);
+
+        // Subscription Coupons Management
+        Route::get('/coupons', [CouponController::class, 'index']);
+        Route::post('/coupons', [CouponController::class, 'store']);
+        Route::put('/coupons/{id}', [CouponController::class, 'update']);
+        Route::post('/coupons/{id}/toggle', [CouponController::class, 'toggle']);
+        Route::delete('/coupons/{id}', [CouponController::class, 'destroy']);
         Route::put('/shops/{id}/toggle-soundbox', [SuperAdminController::class, 'toggleShopSoundbox']);
         Route::delete('/shops/{id}', [SuperAdminController::class, 'deleteShop']);
         Route::get('/shops/{id}/credentials', [SuperAdminController::class, 'getShopCredentials']);

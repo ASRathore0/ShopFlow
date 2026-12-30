@@ -4,12 +4,13 @@ import {
   Store, Sparkles, Check, ArrowRight, ArrowLeft, Shield, Users,
   MapPin, Phone, Mail, Lock, QrCode, ExternalLink, Loader2, X,
   ShoppingBag, Laptop, Shirt, Compass, CheckCircle2, AlertCircle, Copy,
-  Eye, EyeOff, Armchair, Package, CreditCard, Calendar, ShieldCheck
+  Eye, EyeOff, Armchair, Package, CreditCard, Calendar, ShieldCheck, Tag
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { superAdminService } from '../services/superAdminService';
 import { adminService } from '../services/adminService';
+import api from '../services/api';
 import { submitPayUForm } from '../utils/payuCheckout';
 import {
   DEFAULT_PLANS,
@@ -47,7 +48,10 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
   const [copied, setCopied] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [payuConfig, setPayuConfig] = useState({ is_configured: false, mode: 'test' });
-  const [adminGatewayMode, setAdminGatewayMode] = useState('payu'); // 'payu' | 'manual'
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponError, setCouponError] = useState('');
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
 
   const [form, setForm] = useState(() => createInitialForm(initialPlan, initialCycle));
 
@@ -58,12 +62,14 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
       setCreatedResult(null);
       setCopied(false);
       setShowPassword(false);
+      setCouponInput('');
+      setAppliedCoupon(null);
+      setCouponError('');
       setForm(createInitialForm(initialPlan, initialCycle));
       adminService.getPayUConfig()
         .then((res) => {
           if (res?.data) {
             setPayuConfig(res.data);
-            setAdminGatewayMode(res.data.is_configured ? 'payu' : 'manual');
           }
         })
         .catch(() => { });
@@ -87,7 +93,50 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
   }));
   const selectedPlanObj = planOptions.find((p) => p.id === form.plan_slug) || planOptions[1];
   const selectedCycleMeta = getCycleMeta(form.billing_cycle);
-  const checkoutTotal = getPlanCyclePrice(selectedPlanObj, form.billing_cycle);
+  const rawPlanTotal = getPlanCyclePrice(selectedPlanObj, form.billing_cycle);
+  const couponDiscount = (appliedCoupon && appliedCoupon.plan_slug === form.plan_slug && appliedCoupon.billing_cycle === form.billing_cycle)
+    ? appliedCoupon.discount_amount
+    : 0;
+  const checkoutTotal = Math.max(1, rawPlanTotal - couponDiscount);
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) {
+      setCouponError('Please enter a coupon code.');
+      return;
+    }
+    setValidatingCoupon(true);
+    setCouponError('');
+    try {
+      const res = await api.post('/coupons/validate', {
+        code,
+        plan_slug: form.plan_slug,
+        billing_cycle: form.billing_cycle,
+      });
+      if (res?.data?.data?.valid) {
+        setAppliedCoupon({
+          ...res.data.data,
+          plan_slug: form.plan_slug,
+          billing_cycle: form.billing_cycle,
+        });
+      }
+    } catch (err) {
+      setAppliedCoupon(null);
+      if (!err?.response) {
+        setCouponError('Unable to reach server. Make sure the backend is running.');
+      } else {
+        setCouponError(err.response?.data?.message || 'Invalid coupon code.');
+      }
+    } finally {
+      setValidatingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput('');
+    setCouponError('');
+  };
 
   const previewSlug = form.shop_name
     ? form.shop_name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
@@ -108,7 +157,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
     setError('');
     setLoading(true);
 
-    const usePayU = form.checkout_mode === 'pay_now' && (user?.role !== 'super_admin' || adminGatewayMode === 'payu');
+    const usePayU = form.checkout_mode === 'pay_now';
     if (usePayU && !payuConfig.is_configured) {
       setError('PayU payment gateway is not configured yet. Please select the 35-Day Free Trial to launch right away.');
       setLoading(false);
@@ -129,8 +178,8 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
       payment_method: form.checkout_mode === 'pay_now' ? form.payment_method : undefined,
       payment_gateway: usePayU ? 'payu' : 'manual',
       frontend_origin: usePayU ? window.location.origin : undefined,
-      transaction_reference: (!usePayU && form.checkout_mode === 'pay_now')
-        ? (form.transaction_reference?.trim() || undefined)
+      coupon_code: (usePayU && appliedCoupon && appliedCoupon.plan_slug === form.plan_slug && appliedCoupon.billing_cycle === form.billing_cycle)
+        ? appliedCoupon.code
         : undefined,
     };
 
@@ -594,17 +643,17 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                 })}
               </div>
 
-              {/* Plans List */}
+              {/* Plans List (includes Free Trial right below Business) */}
               <div className="space-y-2.5">
                 {planOptions.map((p) => {
-                  const isSelected = form.plan_slug === p.id;
+                  const isSelected = form.checkout_mode === 'pay_now' && form.plan_slug === p.id;
                   const cyclePrice = getPlanCyclePrice(p, form.billing_cycle);
                   const effMonthly = Math.round(cyclePrice / selectedCycleMeta.months);
                   return (
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() => setForm({ ...form, plan_slug: p.id })}
+                      onClick={() => setForm({ ...form, plan_slug: p.id, checkout_mode: 'pay_now' })}
                       className={`w-full p-3.5 sm:p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
                         isSelected
                           ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-600 shadow-sm shadow-blue-600/10'
@@ -657,56 +706,76 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                     </button>
                   );
                 })}
-              </div>
 
-              {/* Activation Mode: Free Trial vs Pay Now */}
-              <div className="space-y-2">
-                <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-zinc-400 block">
-                  How would you like to activate?
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setForm({ ...form, checkout_mode: 'trial' })}
-                    className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                      form.checkout_mode === 'trial'
-                        ? 'border-emerald-600 bg-emerald-50/70 dark:bg-emerald-950/25 shadow-sm'
-                        : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                        {TRIAL_DAYS}-Day Free Trial
-                      </span>
-                      <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">₹0 Today</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
-                      Full access immediately. Upgrade anytime later.
-                    </p>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setForm({ ...form, checkout_mode: 'pay_now' })}
-                    className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                      form.checkout_mode === 'pay_now'
-                        ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/25 shadow-sm'
-                        : 'border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                        Pay &amp; Activate Now
-                      </span>
-                      <span className="text-xs font-black text-blue-600 dark:text-blue-400">
-                        {formatInr(checkoutTotal)}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">
-                      Upfront {selectedCycleMeta.label} plan via PayU India.
-                    </p>
-                  </button>
+                {/* Divider */}
+                <div className="relative py-1 flex items-center">
+                  <div className="flex-1 border-t border-slate-200 dark:border-zinc-800" />
+                  <span className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                    Or try risk-free
+                  </span>
+                  <div className="flex-1 border-t border-slate-200 dark:border-zinc-800" />
                 </div>
+
+                {/* Premium Free Trial Card (below Business) */}
+                {(() => {
+                  const isTrialSelected = form.checkout_mode === 'trial';
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, checkout_mode: 'trial', plan_slug: 'growth' })}
+                      className={`w-full p-3.5 sm:p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                        isTrialSelected
+                          ? 'bg-gradient-to-r from-emerald-50 via-teal-50/60 to-white dark:from-emerald-950/40 dark:via-teal-950/20 dark:to-zinc-900 border-emerald-600 shadow-sm shadow-emerald-600/10'
+                          : 'bg-white dark:bg-zinc-900/70 border-slate-200 dark:border-zinc-800 hover:border-emerald-300 dark:hover:border-emerald-800'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className={`mt-0.5 w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                              isTrialSelected ? 'border-emerald-600 bg-emerald-600' : 'border-slate-300 dark:border-zinc-600'
+                            }`}
+                          >
+                            {isTrialSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-black text-sm text-slate-900 dark:text-white">
+                                {TRIAL_DAYS}-Day Free Trial
+                              </span>
+                              <span className="text-[9px] px-2 py-0.5 rounded-full font-black uppercase tracking-wider bg-emerald-600 text-white">
+                                No Card Needed
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 mt-1 text-[11px] text-slate-500 dark:text-zinc-400">
+                              <span className="inline-flex items-center gap-1">
+                                <Check className="w-3 h-3 text-emerald-500 shrink-0" />
+                                <span>Full Growth features</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Check className="w-3 h-3 text-emerald-500 shrink-0" />
+                                <span>Instant launch</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <Check className="w-3 h-3 text-emerald-500 shrink-0" />
+                                <span>Upgrade anytime</span>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <div className="text-base font-black text-emerald-600 dark:text-emerald-400 leading-tight">
+                            ₹0
+                          </div>
+                          <div className="text-[10px] font-bold text-slate-500 dark:text-zinc-400">
+                            for {TRIAL_DAYS} days
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })()}
               </div>
 
               {/* Clean Checkout Section when paying upfront */}
@@ -719,9 +788,7 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                       </div>
                       <div>
                         <div className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight">
-                          {user?.role === 'super_admin' && adminGatewayMode === 'manual'
-                            ? 'Manual Payment Recording'
-                            : 'Secure PayU India Checkout'}
+                          Secure PayU India Checkout
                         </div>
                         <div className="text-[10px] text-slate-500 dark:text-zinc-400">
                           {selectedPlanObj.name} Plan &middot; {selectedCycleMeta.label}
@@ -733,67 +800,92 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                       <div className="text-sm font-black text-slate-900 dark:text-white">
                         {formatInr(checkoutTotal)}
                       </div>
+                      {couponDiscount > 0 && (
+                        <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 line-through decoration-slate-400">
+                          {formatInr(rawPlanTotal)}
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Super Admin segmented toggle only */}
-                  {user?.role === 'super_admin' && (
-                    <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-zinc-800">
-                      <button
-                        type="button"
-                        onClick={() => setAdminGatewayMode('payu')}
-                        className={`py-2 px-2.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                          adminGatewayMode === 'payu'
-                            ? 'bg-white dark:bg-zinc-900 text-emerald-700 dark:text-emerald-400 shadow-sm'
-                            : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
-                        }`}
-                      >
-                        PayU Online Checkout
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setAdminGatewayMode('manual')}
-                        className={`py-2 px-2.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                          adminGatewayMode === 'manual'
-                            ? 'bg-white dark:bg-zinc-900 text-slate-900 dark:text-white shadow-sm'
-                            : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
-                        }`}
-                      >
-                        Mark Paid (Manual)
-                      </button>
-                    </div>
-                  )}
-
-                  {user?.role === 'super_admin' && adminGatewayMode === 'manual' ? (
-                    <input
-                      type="text"
-                      placeholder="Optional UTR / Payment Reference ID (auto-generated if blank)"
-                      value={form.transaction_reference}
-                      onChange={(e) => setForm({ ...form, transaction_reference: e.target.value })}
-                      className="w-full bg-white dark:bg-zinc-950 text-slate-900 dark:text-white px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                    />
-                  ) : (
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {['UPI / QR', 'Credit / Debit Card', 'NetBanking', 'Wallets'].map((label) => (
-                          <span
-                            key={label}
-                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-[10px] font-bold text-slate-600 dark:text-zinc-300"
-                          >
-                            {label}
+                  {/* Coupon Code Redemption */}
+                  <div className="space-y-2">
+                    {appliedCoupon && couponDiscount > 0 ? (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Tag className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span className="font-mono font-black text-emerald-700 dark:text-emerald-300 truncate">
+                            {appliedCoupon.code}
                           </span>
-                        ))}
+                          <span className="text-emerald-700 dark:text-emerald-400 font-bold shrink-0">
+                            (-{formatInr(couponDiscount)})
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleRemoveCoupon}
+                          className="text-[11px] font-bold text-rose-600 hover:underline shrink-0 cursor-pointer"
+                        >
+                          Remove
+                        </button>
                       </div>
-                      <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed flex items-start gap-1.5">
-                        <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                        <span>
-                          {payuConfig.is_configured
-                            ? `You will be redirected to PayU India (${payuConfig.mode === 'live' ? 'Live' : 'Test'}) to complete payment. Your store is created and activated only after payment succeeds.`
-                            : 'PayU credentials not configured yet — choose 35-Day Free Trial or configure PayU in Super Admin.'}
-                        </span>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1">
+                          <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={couponInput}
+                            onChange={(e) => {
+                              setCouponInput(e.target.value.toUpperCase());
+                              if (couponError) setCouponError('');
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleApplyCoupon();
+                              }
+                            }}
+                            placeholder="Have a coupon code?"
+                            className="w-full bg-white dark:bg-zinc-950 text-slate-900 dark:text-white pl-8 pr-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-mono uppercase focus:ring-2 focus:ring-violet-500 focus:outline-none"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleApplyCoupon}
+                          disabled={validatingCoupon || !couponInput.trim()}
+                          className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-zinc-700 dark:hover:bg-zinc-600 disabled:opacity-50 text-white text-xs font-bold shrink-0 cursor-pointer flex items-center gap-1.5"
+                        >
+                          {validatingCoupon ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                          <span>Apply</span>
+                        </button>
+                      </div>
+                    )}
+                    {couponError && (
+                      <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                        {couponError}
                       </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {['UPI / QR', 'Credit / Debit Card', 'NetBanking', 'Wallets'].map((label) => (
+                        <span
+                          key={label}
+                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-slate-200/80 dark:border-zinc-700 text-[10px] font-bold text-slate-600 dark:text-zinc-300"
+                        >
+                          {label}
+                        </span>
+                      ))}
                     </div>
-                  )}
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed flex items-start gap-1.5">
+                      <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <span>
+                        You will be redirected to PayU India{payuConfig.is_configured ? ` (${payuConfig.mode === 'live' ? 'Live' : 'Test'})` : ''} to complete payment. Your store is created and activated only after payment succeeds.
+                      </span>
+                    </p>
+                  </div>
                 </div>
               )}
 
@@ -1000,23 +1092,21 @@ export default function OnboardShopModal({ isOpen, onClose, initialPlan = 'growt
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>
-                      {form.checkout_mode === 'pay_now' && (user?.role !== 'super_admin' || adminGatewayMode === 'payu')
+                      {form.checkout_mode === 'pay_now'
                         ? 'Redirecting to PayU...'
                         : 'Setting Up Store...'}
                     </span>
                   </>
                 ) : (
                   <>
-                    {form.checkout_mode === 'pay_now' && (user?.role !== 'super_admin' || adminGatewayMode === 'payu') ? (
+                    {form.checkout_mode === 'pay_now' ? (
                       <Lock className="w-3.5 h-3.5" />
                     ) : (
                       <Sparkles className="w-3.5 h-3.5" />
                     )}
                     <span>
                       {form.checkout_mode === 'pay_now'
-                        ? (user?.role === 'super_admin' && adminGatewayMode === 'manual'
-                            ? `Mark Paid (${formatInr(checkoutTotal)})`
-                            : `Proceed to Pay ${formatInr(checkoutTotal)}`)
+                        ? `Proceed to Pay ${formatInr(checkoutTotal)}`
                         : `Start ${TRIAL_DAYS}-Day Free Trial`}
                     </span>
                   </>
